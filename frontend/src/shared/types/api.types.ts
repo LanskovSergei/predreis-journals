@@ -202,14 +202,21 @@ export interface OrganizationFull extends Organization {
 
 export interface DriverFull extends Driver {
   gender: 'M' | 'F' | null
+  snils: string | null
+  license_number: string | null
+  license_issued_at: string | null
+  license_valid_until: string | null
   origin: 'platform' | 'manual'
   is_active: boolean
+  note: string | null
 }
 
 export interface VehicleFull extends Vehicle {
   vehicle_type: string | null
+  diag_card_until: string | null
   origin: 'platform' | 'manual'
   is_active: boolean
+  note: string | null
 }
 
 export interface SpecialistRow {

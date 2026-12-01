@@ -4,14 +4,29 @@ import { JournalsService } from '../../../core/api/journals.service'
 import { ApiErrorUtils } from '../../../shared/utils/error.utils'
 import type { DriverFull, Page, VehicleFull } from '../../../shared/types/api.types'
 
+type CatalogRow = DriverFull | VehicleFull
+type Editing = CatalogRow | 'new' | null
+
+function isoDate(value: unknown): string | null {
+  if (!value) return null
+  if (typeof value === 'object' && value !== null && 'format' in value) {
+    return (value as { format: (f: string) => string }).format('YYYY-MM-DD')
+  }
+  return typeof value === 'string' ? value : null
+}
+
+function asItems(values: Record<string, unknown> | Record<string, unknown>[]): Record<string, unknown>[] {
+  return Array.isArray(values) ? values : [values]
+}
+
 export function usePeopleAndVehicles(kind: 'drivers' | 'vehicles') {
   const { message } = App.useApp()
   const [orgId, setOrgId] = useState<string | undefined>()
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
-  const [data, setData] = useState<Page<DriverFull | VehicleFull> | null>(null)
+  const [data, setData] = useState<Page<CatalogRow> | null>(null)
   const [loading, setLoading] = useState(false)
-  const [editing, setEditing] = useState<DriverFull | 'new' | null>(null)
+  const [editing, setEditing] = useState<Editing>(null)
   const [saving, setSaving] = useState(false)
 
   const load = useCallback(async () => {
@@ -38,34 +53,64 @@ export function usePeopleAndVehicles(kind: 'drivers' | 'vehicles') {
     void load()
   }, [load])
 
-  const save = async (values: Record<string, unknown>) => {
+  const save = async (values: Record<string, unknown> | Record<string, unknown>[]) => {
     setSaving(true)
     try {
-      if (kind === 'drivers') {
-        const birth =
-          values.birth_date && typeof values.birth_date === 'object' && 'format' in values.birth_date
-            ? (values.birth_date as { format: (f: string) => string }).format('YYYY-MM-DD')
-            : (values.birth_date as string | null | undefined) ?? null
-        const body: Record<string, unknown> = { ...values, organization_id: orgId, birth_date: birth }
-        if (editing && editing !== 'new') {
-          await JournalsService.updateDriver(editing.id, {
-            gender: body.gender ?? null,
-            snils: body.snils ?? null,
-            ...(editing.origin === 'manual' ? { full_name: body.full_name, birth_date: body.birth_date } : {}),
-          })
+      if (editing && editing !== 'new') {
+        const item = asItems(values)[0]
+        if (kind === 'drivers') {
+          const row = editing as DriverFull
+          const body: Record<string, unknown> = {
+            gender: item.gender ?? null,
+            snils: item.snils ?? null,
+            license_issued_at: isoDate(item.license_issued_at),
+            license_valid_until: isoDate(item.license_valid_until),
+          }
+          if (row.origin === 'manual') {
+            body.full_name = item.full_name
+            body.birth_date = isoDate(item.birth_date)
+            body.license_number = item.license_number ?? null
+          }
+          await JournalsService.updateDriver(row.id, body)
         } else {
-          await JournalsService.createDriver(body)
+          const row = editing as VehicleFull
+          const body: Record<string, unknown> = {
+            diag_card_until: isoDate(item.diag_card_until),
+          }
+          if (row.origin === 'manual') {
+            body.brand = item.brand
+            body.model = item.model
+            body.vehicle_type = item.vehicle_type ?? null
+            body.plate = item.plate
+          }
+          await JournalsService.updateVehicle(row.id, body)
         }
+        message.success('Изменения сохранены')
       } else {
-        await JournalsService.createVehicle({ ...values, organization_id: orgId })
+        const items = asItems(values).map((item) => ({
+          ...item,
+          organization_id: item.organization_id || orgId,
+          birth_date: isoDate(item.birth_date),
+          license_issued_at: isoDate(item.license_issued_at),
+          license_valid_until: isoDate(item.license_valid_until),
+          diag_card_until: isoDate(item.diag_card_until),
+        }))
+        if (kind === 'drivers') {
+          await JournalsService.createDrivers(items)
+        } else {
+          await JournalsService.createVehicles(items)
+        }
+        const many = items.length > 1
+        message.success(
+          kind === 'drivers'
+            ? many
+              ? 'Водители добавлены'
+              : 'Водитель добавлен'
+            : many
+              ? 'ТС добавлены'
+              : 'ТС добавлено',
+        )
       }
-      message.success(
-        editing && editing !== 'new'
-          ? 'Изменения сохранены'
-          : kind === 'drivers'
-            ? 'Водитель добавлен'
-            : 'ТС добавлено',
-      )
       setEditing(null)
       await load()
     } catch (err) {

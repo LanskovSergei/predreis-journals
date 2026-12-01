@@ -31,18 +31,22 @@ export function QuickAddCatalogItem({ kind, organizationId, onCreated }: Props) 
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
 
-  const save = async (values: Record<string, unknown>) => {
+  const save = async (values: Record<string, unknown> | Record<string, unknown>[]) => {
     if (!organizationId) return
     setSaving(true)
     try {
+      const items = (Array.isArray(values) ? values : [values]).map((item) => ({
+        ...item,
+        organization_id: organizationId,
+        birth_date: toIsoDate(item.birth_date),
+        license_issued_at: toIsoDate(item.license_issued_at),
+        license_valid_until: toIsoDate(item.license_valid_until),
+        diag_card_until: toIsoDate(item.diag_card_until),
+      }))
       const created =
         kind === 'drivers'
-          ? await JournalsService.createDriver({
-              ...values,
-              organization_id: organizationId,
-              birth_date: toIsoDate(values.birth_date),
-            })
-          : await JournalsService.createVehicle({ ...values, organization_id: organizationId })
+          ? await JournalsService.createDrivers(items)
+          : await JournalsService.createVehicles(items)
       const id = Array.isArray(created) ? created[0]?.id : undefined
       message.success(kind === 'drivers' ? 'Водитель добавлен' : 'ТС добавлено')
       setOpen(false)
@@ -69,6 +73,9 @@ export function QuickAddCatalogItem({ kind, organizationId, onCreated }: Props) 
       <PersonVehicleFormModal
         kind={kind}
         editing={open ? 'new' : null}
+        defaultOrganizationId={organizationId}
+        allowBatch={false}
+        hideOrganization
         saving={saving}
         onClose={() => setOpen(false)}
         onSave={save}

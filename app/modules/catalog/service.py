@@ -669,6 +669,24 @@ class ManualCatalogService(CatalogService):
         vehicle = await self._get(Vehicle, vehicle_id)
         changes = data.model_dump(exclude_unset=True)
         self._guard_platform(vehicle, changes, PLATFORM_VEHICLE_FIELDS)
+        if "plate" in changes:
+            existing = (
+                (
+                    await self.session.execute(
+                        select(Vehicle.plate).where(
+                            Vehicle.organization_id == vehicle.organization_id,
+                            Vehicle.id != vehicle.id,
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            if changes["plate"] in {normalize_plate(p) for p in existing}:
+                raise ConflictError(
+                    "ТС с таким госномером уже есть в организации",
+                    code="vehicle_exists",
+                )
         for key, value in changes.items():
             setattr(vehicle, key, value)
         await self._audit(principal, "catalog.updated", "vehicle", vehicle.id, list(changes))

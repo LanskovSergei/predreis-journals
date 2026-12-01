@@ -266,6 +266,92 @@ async def test_records_for_manual_catalog_and_delete_rules(stack: Stack) -> None
     assert off.status_code == 200 and off.json()["is_active"] is False
 
 
+async def test_driver_and_vehicle_create_keep_all_fields_and_vehicle_can_be_updated(
+    stack: Stack,
+) -> None:
+    """Поля ТЗ «Добавить водителя/авто» сохраняются; карточку ТС менеджер правит PATCH."""
+    c, h = stack.client, stack.auth("manager")
+    org = (await c.post("/api/v1/catalog/organizations", json=org_body(), headers=h)).json()
+    drivers = await c.post(
+        "/api/v1/catalog/drivers",
+        json={
+            "drivers": [
+                {
+                    "organization_id": org["id"],
+                    "full_name": "Сидоров Пётр Алексеевич",
+                    "gender": "M",
+                    "birth_date": "1979-03-12",
+                    "snils": SNILS,
+                    "license_number": "9911 223344",
+                    "license_issued_at": "2019-06-01",
+                    "license_valid_until": "2029-06-01",
+                }
+            ]
+        },
+        headers=h,
+    )
+    assert drivers.status_code == 201, drivers.text
+    driver = drivers.json()[0]
+    assert driver["gender"] == "M"
+    assert driver["snils"] == SNILS
+    assert driver["license_number"] == "9911 223344"
+    assert driver["license_issued_at"] == "2019-06-01"
+    assert driver["license_valid_until"] == "2029-06-01"
+    driver_patch = await c.patch(
+        f"/api/v1/catalog/drivers/{driver['id']}",
+        json={"license_issued_at": "2020-01-15", "license_valid_until": "2030-01-15"},
+        headers=h,
+    )
+    assert driver_patch.status_code == 200, driver_patch.text
+    assert driver_patch.json()["license_issued_at"] == "2020-01-15"
+
+    vehicles = await c.post(
+        "/api/v1/catalog/vehicles",
+        json={
+            "vehicles": [
+                {
+                    "organization_id": org["id"],
+                    "brand": "КАМАЗ",
+                    "model": "65115",
+                    "vehicle_type": "грузовой",
+                    "plate": "к 001 мм 77",
+                    "diag_card_until": "2027-04-15",
+                }
+            ]
+        },
+        headers=h,
+    )
+    assert vehicles.status_code == 201, vehicles.text
+    vehicle = vehicles.json()[0]
+    assert vehicle["plate"] == "К001ММ77"
+    assert vehicle["vehicle_type"] == "грузовой"
+    assert vehicle["diag_card_until"] == "2027-04-15"
+
+    patched = await c.patch(
+        f"/api/v1/catalog/vehicles/{vehicle['id']}",
+        json={
+            "brand": "ГАЗель",
+            "model": "Next",
+            "vehicle_type": "грузовой",
+            "plate": "е 111 кх 77",
+            "diag_card_until": None,
+        },
+        headers=h,
+    )
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["brand"] == "ГАЗель"
+    assert patched.json()["plate"] == "Е111КХ77"
+    assert patched.json()["diag_card_until"] is None
+
+    assert (
+        await c.patch(
+            f"/api/v1/catalog/vehicles/{vehicle['id']}",
+            json={"brand": "УАЗ"},
+            headers=stack.auth("mechanic"),
+        )
+    ).status_code == 403
+
+
 async def test_only_manager_roles_manage_the_catalog(stack: Stack) -> None:
     """Добавлять и править каталог могут Предрейс, Админ, СА (ТЗ: «Добавить организацию/водителя/авто»)."""
     for who, status in (

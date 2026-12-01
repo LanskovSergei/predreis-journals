@@ -48,6 +48,8 @@ export function PeopleAndVehiclesTab({
       width: 70,
       render: (v: 'M' | 'F' | null) => (v ? GENDER[v] : '—'),
     },
+    { title: 'СНИЛС', dataIndex: 'snils', width: 140, render: (v: string | null) => v || '—' },
+    { title: 'ВУ', dataIndex: 'license_number', width: 130, render: (v: string | null) => v || '—' },
     { title: 'Источник', dataIndex: 'origin', width: 120, render: (v: 'platform' | 'manual') => <Tag bordered={false}>{ORIGIN[v]}</Tag> },
     ...(canManage
       ? [{
@@ -63,8 +65,24 @@ export function PeopleAndVehiclesTab({
   const vehicleColumns = [
     { title: 'Марка и модель', key: 'bm', render: (_: unknown, v: VehicleFull) => `${v.brand} ${v.model}` },
     { title: 'Госномер', dataIndex: 'plate', width: 140 },
-    { title: 'Тип', dataIndex: 'vehicle_type', width: 160, render: (v: string | null) => v || '—' },
+    { title: 'Тип', dataIndex: 'vehicle_type', width: 140, render: (v: string | null) => v || '—' },
+    {
+      title: 'Диагн. карта',
+      dataIndex: 'diag_card_until',
+      width: 130,
+      render: (v: string | null) => formatDate(v),
+    },
     { title: 'Источник', dataIndex: 'origin', width: 120, render: (v: 'platform' | 'manual') => <Tag bordered={false}>{ORIGIN[v]}</Tag> },
+    ...(canManage
+      ? [{
+          title: '',
+          key: 'edit',
+          width: 60,
+          render: (_: unknown, row: VehicleFull) => (
+            <Button size="small" type="text" icon={<EditOutlined />} aria-label="Изменить" onClick={() => setEditing(row)} />
+          ),
+        }]
+      : []),
   ]
 
   return (
@@ -90,7 +108,8 @@ export function PeopleAndVehiclesTab({
       />
       <PersonVehicleFormModal
         kind={kind}
-        editing={kind === 'drivers' ? editing : editing === 'new' ? 'new' : null}
+        editing={editing}
+        defaultOrganizationId={orgId}
         saving={saving}
         onClose={() => setEditing(null)}
         onSave={save}

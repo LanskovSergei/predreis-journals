@@ -140,9 +140,13 @@ export class JournalsService {
     return data
   }
 
-  static async createDriver(body: Record<string, unknown>): Promise<any> {
-    const { data } = await httpClient.post(`${BASE_PATH}/catalog/drivers`, { drivers: [body] })
+  static async createDrivers(items: Record<string, unknown>[]): Promise<any[]> {
+    const { data } = await httpClient.post(`${BASE_PATH}/catalog/drivers`, { drivers: items })
     return data
+  }
+
+  static async createDriver(body: Record<string, unknown>): Promise<any> {
+    return this.createDrivers([body])
   }
 
   static async updateDriver(id: string, body: Record<string, unknown>): Promise<any> {
@@ -155,8 +159,17 @@ export class JournalsService {
     return data
   }
 
+  static async createVehicles(items: Record<string, unknown>[]): Promise<any[]> {
+    const { data } = await httpClient.post(`${BASE_PATH}/catalog/vehicles`, { vehicles: items })
+    return data
+  }
+
   static async createVehicle(body: Record<string, unknown>): Promise<any> {
-    const { data } = await httpClient.post(`${BASE_PATH}/catalog/vehicles`, { vehicles: [body] })
+    return this.createVehicles([body])
+  }
+
+  static async updateVehicle(id: string, body: Record<string, unknown>): Promise<any> {
+    const { data } = await httpClient.patch(`${BASE_PATH}/catalog/vehicles/${id}`, body)
     return data
   }
 
