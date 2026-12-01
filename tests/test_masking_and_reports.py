@@ -127,7 +127,18 @@ async def test_registry_pdf_hides_medical_data_and_has_privacy_notice() -> None:
     )
     text = _text(pdf)
     assert pdf.startswith(b"%PDF")
-    for visible in ("323-ФЗ", "N/A", "Ефимов", "допущен", "14.10.2026", "08:20", "стр. 1 из 1"):
+    for visible in (
+        "323-ФЗ",
+        "N/A",
+        "Ефимов",
+        "допущен",
+        "14.10.2026",
+        "08:20",
+        "стр. 1 из 1",
+        "п. 18 Порядка",
+        "Прошел предрейсовый",
+        "мг/л",
+    ):
         assert visible in text, visible
     for secret in ("137/84", "36,6", "жалоб-нет-секрет"):
         assert secret not in text, secret
@@ -204,6 +215,30 @@ async def test_single_record_pdf_is_generated(kind: JournalKind) -> None:
     pdf = await render_single_record_pdf(kind, rec, _doc(rec.id, kind))
     assert pdf.startswith(b"%PDF")
     assert len(pdf) > 1000
+
+
+def test_medical_header_matches_protocol_form() -> None:
+    """Шапка медосмотров: графы 12–13 объединены, тексты п. 18 полные, без поворота."""
+    from app.modules.reports.layouts import (
+        ADMISSION_TITLE,
+        ALCOHOL_TITLE,
+        CONCLUSION_GROUP_TITLE,
+        HARMFUL_FACTORS_TITLE,
+        MEDICAL_HEADER,
+        MEDICAL_WIDTHS,
+        RESULTS_GROUP_TITLE,
+    )
+
+    assert sum(MEDICAL_WIDTHS) == 100
+    assert all(not cell.rotate for cell in MEDICAL_HEADER)
+    by_pos = {(c.col, c.row): c for c in MEDICAL_HEADER}
+    assert by_pos[(6, 0)].colspan == 5 and by_pos[(6, 0)].text == RESULTS_GROUP_TITLE
+    conclusion = by_pos[(11, 0)]
+    assert conclusion.colspan == 2 and conclusion.text == CONCLUSION_GROUP_TITLE
+    assert by_pos[(11, 1)].text == HARMFUL_FACTORS_TITLE
+    assert by_pos[(12, 1)].text == ADMISSION_TITLE
+    assert by_pos[(10, 1)].text == ALCOHOL_TITLE
+    assert "mg/L" not in " ".join(c.text for c in MEDICAL_HEADER)
 
 
 def test_texts_match_the_specification_verbatim() -> None:
