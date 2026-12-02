@@ -304,6 +304,12 @@ class EplRecordEvent(BaseModel):
             raise ValueError("Запись создаётся только после получения QR (qr_issued=true)")
         if self.exam_tz_offset is not None:
             parse_tz_offset(self.exam_tz_offset)
+        if self.event_type != "T3" and self.alcohol_ppm is None and self.alcohol_detected is False:
+            # Ранние осмотры (до ноября 2026) в Предрейсе фиксировали только «алкоголь не
+            # обнаружен» без числа промилле. Это и есть 0,00 ‰ - так же Предрейс заполняет
+            # осмотры «Водителя+». Без этого такие медосмотры не попадали в журнал вовсе,
+            # хотя техзапись того же рейса была.
+            self.alcohol_ppm = Decimal("0.00")
         required: tuple[str, ...]
         if self.event_type == "T3":
             required = ("vehicle_plate", "vehicle_brand", "vehicle_model", "odometer", "approved")

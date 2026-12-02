@@ -40,6 +40,8 @@ def test_required_fields_by_title(event_type: str, field: str) -> None:
     """Для каждого вида титула обязательны свои поля."""
     raw = epl_event(event_type)
     raw[field] = None
+    if field == "alcohol_ppm":
+        raw["alcohol_detected"] = None  # «не обнаружен» без промилле принимается как 0,00 ‰
     with pytest.raises(ValidationError, match=field):
         parse(raw)
 

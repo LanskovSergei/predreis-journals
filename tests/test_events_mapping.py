@@ -159,9 +159,21 @@ def test_incomplete_vitals_are_rejected_with_field_names(missing: str) -> None:
     """Неполные медпоказатели (исторические рейсы): отказ, в причине названо поле."""
     raw = load("event_medical_pre.json")
     raw["payload"]["vitals"].pop(missing)
+    if missing == "alcohol_ppm":
+        # Без признака «не обнаружен» промилле взять неоткуда (см. тест ниже).
+        raw["payload"]["vitals"].pop("alcohol_detected", None)
     with pytest.raises(UnmappableEventError) as exc:
         map_envelope(Envelope.model_validate(raw))
     assert exc.value.reason == "invalid_payload" and missing in (exc.value.detail or "")
+
+
+def test_alcohol_not_detected_without_ppm_means_zero() -> None:
+    """Ранние осмотры: «алкоголь не обнаружен» без числа промилле — это 0,00 ‰, запись принимается."""
+    raw = load("event_medical_pre.json")
+    raw["payload"]["vitals"].pop("alcohol_ppm")
+    raw["payload"]["vitals"]["alcohol_detected"] = False
+    ev = map_envelope(Envelope.model_validate(raw))
+    assert ev.alcohol_ppm == Decimal("0.00")
 
 
 def test_missing_approval_is_rejected() -> None:
