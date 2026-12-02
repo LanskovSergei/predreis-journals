@@ -132,6 +132,36 @@ JOURNAL_TITLES = {
 }
 
 
+async def catalog_genders(
+    session: AsyncSession, records: Sequence[MedicalRecord | TechnicalRecord]
+) -> dict[uuid.UUID, str]:
+    """Пол водителей из картотеки для записей, в снимке которых его нет.
+
+    Платформа долго теряла пол водителя, поэтому у многих записей он пустой. Менеджер может
+    дополнить его в картотеке; в отчёте и в PDF электронного журнала показываем его оттуда.
+
+    Args:
+        session: Сессия БД.
+        records: Записи отчёта или журнала.
+
+    Returns:
+        Код пола (M/F) по id водителя — только для водителей без пола в снимке записи.
+    """
+    missing = {
+        r.driver_id
+        for r in records
+        if isinstance(r, MedicalRecord)
+        and r.driver_id is not None
+        and not (r.snapshot.get("driver") or {}).get("gender")
+    }
+    if not missing:
+        return {}
+    rows = await session.execute(
+        select(Driver.id, Driver.gender).where(Driver.id.in_(missing), Driver.gender.is_not(None))
+    )
+    return {driver_id: gender.value for driver_id, gender in rows.all() if gender is not None}
+
+
 async def render_registry_pdf(
     *,
     kind: JournalKind,
@@ -146,8 +176,8 @@ async def render_registry_pdf(
 ) -> bytes:
     """Рендерит PDF-реестр записей (Выгрузка или человекочитаемая версия электронного журнала).
 
-    driver_genders — пол из картотеки для записей, где его нет в снимке. Передаётся только для
-    Выгрузки (отчёта); электронный журнал строится строго по данным подписанных записей.
+    driver_genders — пол из картотеки для записей, где его нет в снимке (и в Выгрузке, и в PDF
+    электронного журнала - решение заказчика). В подписанный XML записи он не попадает.
     """
     genders = driver_genders or {}
     medical = kind is JournalKind.MEDICAL
@@ -193,32 +223,8 @@ class ReportService:
     async def _catalog_genders(
         self, records: Sequence[MedicalRecord | TechnicalRecord]
     ) -> dict[uuid.UUID, str]:
-        """Пол водителей из картотеки для записей, в снимке которых его нет.
-
-        Платформа долго теряла пол водителя, поэтому у многих записей он пустой. Менеджер может
-        дополнить его в картотеке; в отчёте (Выгрузке) показываем его оттуда.
-
-        Args:
-            records: Записи отчёта.
-
-        Returns:
-            Код пола (M/F) по id водителя — только для водителей без пола в снимке записи.
-        """
-        missing = {
-            r.driver_id
-            for r in records
-            if isinstance(r, MedicalRecord)
-            and r.driver_id is not None
-            and not (r.snapshot.get("driver") or {}).get("gender")
-        }
-        if not missing:
-            return {}
-        rows = await self.session.execute(
-            select(Driver.id, Driver.gender).where(
-                Driver.id.in_(missing), Driver.gender.is_not(None)
-            )
-        )
-        return {driver_id: gender.value for driver_id, gender in rows.all() if gender is not None}
+        """Пол водителей из картотеки (см. :func:`catalog_genders`)."""
+        return await catalog_genders(self.session, records)
 
     async def registry_pdf(
         self, principal: Principal, kind: JournalKind, req: ExportRequest

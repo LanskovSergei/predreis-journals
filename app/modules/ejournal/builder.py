@@ -47,6 +47,7 @@ from app.modules.ejournal.xml_builder import (
 from app.modules.reports.rows import fmt_date
 from app.modules.reports.service import (
     JOURNAL_TITLES,
+    catalog_genders,
     render_registry_pdf,
     render_single_record_pdf,
 )
@@ -307,6 +308,7 @@ class ContainerBuilder:
             period_from=period_from,
             period_to=period_to,
             title=JOURNAL_TITLES[kind],
+            driver_genders=await catalog_genders(self.session, records),
         )
         journal.preview_pdf_key = await self.storage.put(f"{base}/journal-preview.pdf", preview)
         journal.xml_key = xml_key
@@ -356,6 +358,7 @@ class ContainerBuilder:
             period_from=period_from,
             period_to=period_to,
             title=JOURNAL_TITLES[journal.kind],
+            driver_genders=await catalog_genders(self.session, records),
             stamp={
                 "serial": cert.serial,
                 "subject": cert.subject,
