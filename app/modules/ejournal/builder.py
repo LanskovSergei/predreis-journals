@@ -174,11 +174,18 @@ class ContainerBuilder:
         kind = journal.kind
         org = await self._organization(journal)
         docs = await self._documents(journal)
+        # Записи приходят из submit() в порядке, в каком их вернула база (без
+        # ORDER BY), поэтому сортируем один раз здесь - для XML и для PDF.
+        # Раньше сортировался только цикл по файлам, а PDF для СА строился по
+        # исходному списку, и строки у него шли вразнобой, хотя у менеджера
+        # в отчёте всё было по порядку. Ключ совпадает с отчётом менеджера
+        # и с подписанной версией (_records): дата осмотра, затем id.
+        records = sorted(records, key=lambda r: (r.performed_at, str(r.id)))
         base = f"journals/{journal.id}"
         plan: list[PlanEntry] = []
         refs: list[JournalRecordRef] = []
 
-        for rec in sorted(records, key=lambda r: (r.performed_at, str(r.id))):
+        for rec in records:
             doc = docs.get(rec.id)
             rid = str(rec.id)
             prefix = f"records/{rid}"
