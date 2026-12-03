@@ -38,6 +38,7 @@
       <xs:enumeration value="record-xml"/>
       <xs:enumeration value="record-pdf"/>
       <xs:enumeration value="record-signature"/>
+      <xs:enumeration value="epl-title-xml"/>
       <xs:enumeration value="record-timestamp"/>
       <xs:enumeration value="audit-log"/>
       <xs:enumeration value="certificates"/>

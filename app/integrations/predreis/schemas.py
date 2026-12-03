@@ -232,6 +232,9 @@ class EplRecordEvent(BaseModel):
     signature_valid_to: datetime | None = None
     signature_b64: str | None = None
     tsp_b64: str | None = None
+    # XML титула ровно в тех байтах, что подписаны (windows-1251): без него подпись титула
+    # нельзя проверить. Испорченный - отбрасывается, подпись при этом остаётся.
+    title_xml_b64: str | None = None
     # placeholder — вместо подписи заглушка (AUTO_SIGNATURE); invalid — подпись не в base64.
     signature_state: Literal["placeholder", "invalid"] | None = None
 
@@ -295,6 +298,14 @@ class EplRecordEvent(BaseModel):
                 data[field], data["signature_state"] = None, "invalid"
                 continue
             data[field] = compact
+        title_xml = data.get("title_xml_b64")
+        if title_xml:
+            compact = "".join(title_xml.split()) if isinstance(title_xml, str) else title_xml
+            try:
+                base64.b64decode(compact, validate=True)
+                data["title_xml_b64"] = compact
+            except (ValueError, TypeError):
+                data["title_xml_b64"] = None
         return data
 
     @model_validator(mode="after")

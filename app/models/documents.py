@@ -47,6 +47,9 @@ class RecordDocument(TimestampMixin, Base):
     tsp_key: Mapped[str | None] = mapped_column(Text)
     xml_sha256: Mapped[str | None] = mapped_column(String(64))
     pdf_sha256: Mapped[str | None] = mapped_column(String(64))
+    # Запись из ЭПЛ: XML титула, к которому относится подпись sig_key (epl-title.xml).
+    title_xml_key: Mapped[str | None] = mapped_column(Text)
+    title_xml_sha256: Mapped[str | None] = mapped_column(String(64))
     signer_user_id: Mapped[uuid.UUID | None] = mapped_column()
     cert_serial: Mapped[str | None] = mapped_column(String(128))
     cert_subject: Mapped[str | None] = mapped_column(Text)

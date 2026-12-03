@@ -231,6 +231,8 @@ records/<id>/record.xml.sig  откреплённая УКЭП специали�
 records/<id>/record.xml.tsp  метка доверенного времени к подписи специалиста
 records/<id>/epl-title.sig   для записей из ЭПЛ: подпись титула ЭПЛ (если передана),
                              она подписывает титул, а не record.xml
+records/<id>/epl-title.xml   титул ЭПЛ в подписанном виде: проверяйте epl-title.sig
+                             относительно него (если передан платформой)
 audit/audit-log.json   выгрузка журнала аудита по записям журнала на момент отправки журнала
                        на подпись (последующие события в неё не входят)
 README.txt             этот файл
@@ -244,7 +246,8 @@ README.txt             этот файл
 4. Проверьте откреплённую подпись journal.xml.sig относительно journal.xml (КриптоПро CSP,
    cryptcp или иное СКЗИ с поддержкой ГОСТ Р 34.10-2012), включая цепочку сертификата,
    срок действия на момент подписания и статус отзыва.
-5. Для каждой записи проверьте record.xml.sig относительно record.xml.
+5. Для каждой записи проверьте record.xml.sig относительно record.xml, а для записей
+   из ЭПЛ - epl-title.sig относительно epl-title.xml.
 6. Хеш audit/audit-log.json указан в подписанном journal.xml. Для каждой записи аудита
    SHA-256(prev_hash + JSON тела записи) должен давать значение hash
    (тело: ts, actor_id, actor_role, ip, session_id, action, entity_type, entity_id, payload;

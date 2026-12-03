@@ -238,6 +238,23 @@ class ContainerBuilder:
                 sig = await self._read_checked(doc.sig_key, None, f"{rid}/подпись")
                 name = "epl-title" if is_epl else "record.xml"
                 sig_path = f"{prefix}/{name}.sig"
+                # Подпись титула ЭПЛ проверяется по XML титула: кладём его рядом.
+                title_path: str | None = None
+                if is_epl and doc.title_xml_key and doc.title_xml_sha256:
+                    title_xml = await self._read_checked(
+                        doc.title_xml_key, doc.title_xml_sha256, f"{rid}/титул"
+                    )
+                    title_path = f"{prefix}/epl-title.xml"
+                    plan.append(
+                        PlanEntry(
+                            title_path,
+                            "epl-title-xml",
+                            doc.title_xml_key,
+                            doc.title_xml_sha256,
+                            len(title_xml),
+                            rid,
+                        )
+                    )
                 sig_ref = SignatureRef(
                     sig_path, sha256_hex(sig), doc.cert_serial, doc.cert_subject
                 )
@@ -249,7 +266,7 @@ class ContainerBuilder:
                         sig_ref.sha256,
                         len(sig),
                         rid,
-                        None if is_epl else xml_ref.path,
+                        title_path if is_epl else xml_ref.path,
                     )
                 )
                 if doc.tsp_key:

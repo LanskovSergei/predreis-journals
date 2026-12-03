@@ -41,6 +41,7 @@ from app.models.integration import InboxEvent
 from app.models.records import MedicalRecord, TechnicalRecord
 from app.modules.audit.service import append_audit
 from app.modules.catalog.service import upsert_specialist
+from app.modules.ejournal.container import sha256_hex
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +76,7 @@ class IntegrationService:
                         event_id=event.event_id,
                         event_type=event.event_type,
                         payload=event.model_dump(
-                            mode="json", exclude={"signature_b64", "tsp_b64"}
+                            mode="json", exclude={"signature_b64", "tsp_b64", "title_xml_b64"}
                         ),
                     )
                     .on_conflict_do_nothing(index_elements=["event_id"])
@@ -351,12 +352,18 @@ class IntegrationService:
             else None
         )
         cert = extract_cert_info(signature) if signature else None
+        title_xml = base64.b64decode(ev.title_xml_b64) if signature and ev.title_xml_b64 else None
+        title_xml_key = (
+            await self.storage.put(f"{base}/epl-title.xml", title_xml) if title_xml else None
+        )
         self.session.add(
             RecordDocument(
                 record_kind=kind,
                 record_id=record_id,
                 sig_key=sig_key,
                 tsp_key=tsp_key,
+                title_xml_key=title_xml_key,
+                title_xml_sha256=sha256_hex(title_xml) if title_xml else None,
                 signer_user_id=specialist_id,
                 cert_serial=ev.signature_serial or (cert.serial if cert else None),
                 cert_subject=ev.signature_owner or (cert.subject if cert else None),

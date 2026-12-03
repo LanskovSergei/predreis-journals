@@ -112,3 +112,34 @@ async def test_document_rules(stack: Stack) -> None:
     ok = await c.get(f"/api/v1/technical/records/{tech}/document", headers=stack.auth("client"))
     assert ok.status_code == 200, ok.text
     assert "tehkontrol-" in ok.headers["content-disposition"]
+
+
+async def test_epl_record_document_has_title_xml_for_verification(stack: Stack) -> None:
+    """Подпись титула проверяется по XML титула: он лежит в пакете, манифест связывает их."""
+    cms_bytes, _cert = make_signature()
+    title_xml = '<?xml version="1.0" encoding="windows-1251"?><Файл ИдФайл="T2"/>'.encode("cp1251")
+    payload = exam_payload(
+        stack.world,
+        signature_b64=base64.b64encode(cms_bytes).decode(),
+        title_xml_b64=base64.b64encode(title_xml).decode(),
+    )
+    async with stack.sessions() as session:
+        outcome = await process_body(
+            body(payload, mid="doc-epl-title"), stack.sessions, stack.storage, Settings()
+        )
+        assert outcome is Outcome.ACK
+        rec = (
+            await session.execute(
+                select(MedicalRecord).where(MedicalRecord.epl_waybill_id == payload["waybill_id"])
+            )
+        ).scalar_one()
+    resp = await stack.client.get(
+        f"/api/v1/medical/records/{rec.id}/document", headers=stack.auth("manager")
+    )
+    assert resp.status_code == 200, resp.text
+    files = _unzip(resp.content)
+    assert files["epl-title.xml"] == title_xml
+    root = etree.fromstring(files["manifest.xml"])
+    sig = next(el for el in root.iter() if el.get("path") == "epl-title.sig")
+    assert "epl-title.xml" in etree.tostring(sig).decode()
+    assert "epl-title.xml" in files["README.txt"].decode()

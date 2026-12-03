@@ -72,11 +72,18 @@ def _readme(kind: JournalKind, record: AnyRecord, doc: RecordDocument, sig_name:
     is_epl = record.source is RecordSource.EPL
     signed_object = (
         f"титул {record.epl_title_number} электронного путевого листа"
-        f" (ГИС ЭПД, УИД {record.gis_uid or 'нет данных'}); подпись относится к титулу, "
-        "а не к record.xml"
+        f" (ГИС ЭПД, УИД {record.gis_uid or 'нет данных'}); подпись относится к титулу "
+        + ("(файл epl-title.xml), " if doc.title_xml_key else "")
+        + "а не к record.xml"
         if is_epl
         else "файл record.xml (откреплённая подпись CAdES)"
     )
+    if not is_epl:
+        data_file = "record.xml"
+    elif doc.title_xml_key:
+        data_file = "epl-title.xml"
+    else:
+        data_file = "титул ЭПЛ (хранится в ГИС ЭПД, в пакет не передан)"
     lines = [
         KIND_TITLE[kind],
         "",
@@ -98,12 +105,19 @@ def _readme(kind: JournalKind, record: AnyRecord, doc: RecordDocument, sig_name:
         "  record.xml — машиночитаемые данные записи",
         "  record.pdf — человекочитаемая версия записи",
         f"  {sig_name} — откреплённая подпись (CMS)",
+        *(
+            ["  epl-title.xml — титул ЭПЛ ровно в подписанном виде (windows-1251)"]
+            if is_epl and doc.title_xml_key
+            else []
+        ),
         "  manifest.xml — перечень файлов с размерами и SHA-256",
         "",
         "Проверка",
-        "  1. Сверьте SHA-256 файлов с manifest.xml.",
-        "  2. Проверьте подпись средством, поддерживающим ГОСТ Р 34.10-2012",
-        "     (например, КриптоПро CSP: cryptcp -verify -detached).",
+        "  1. Распакуйте архив целиком и сверьте SHA-256 файлов с manifest.xml.",
+        "  2. Проверьте подпись средством, поддерживающим ГОСТ Р 34.10-2012:",
+        f"     файл подписи {sig_name}, файл с данными {data_file}",
+        "     (КриптоПро: cptools → «Проверка подписи»",
+        "     или cryptcp -verify -detached <файл с данными> <файл подписи>).",
     ]
     return ("\n".join(lines) + "\n").encode("utf-8")
 
@@ -150,10 +164,22 @@ async def build_record_package(
         )
         sig_name, signed_file = "record.xml.sig", "record.xml"
     sig = await _read_checked(storage, doc.sig_key, None, f"{rid}/подпись")
+    title_xml = (
+        await _read_checked(storage, doc.title_xml_key, doc.title_xml_sha256, f"{rid}/титул")
+        if record.source is RecordSource.EPL and doc.title_xml_key
+        else None
+    )
+    if title_xml is not None:
+        signed_file = "epl-title.xml"
     files = [
         ContainerFile("record.xml", "record-xml", xml, record.id),
         ContainerFile("record.pdf", "record-pdf", pdf, record.id),
         ContainerFile(sig_name, "record-signature", sig, record.id, signed_file),
+        *(
+            [ContainerFile("epl-title.xml", "epl-title-xml", title_xml, record.id)]
+            if title_xml is not None
+            else []
+        ),
         ContainerFile("README.txt", "readme", _readme(kind, record, doc, sig_name)),
     ]
     if doc.tsp_key:
