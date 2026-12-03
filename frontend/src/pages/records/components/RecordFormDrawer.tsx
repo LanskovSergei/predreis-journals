@@ -9,6 +9,7 @@ import { useAuth } from '../../../core/auth/useAuth'
 import { DriverSelect, OrganizationSelect, SpecialistSelect, VehicleSelect } from '../../../shared/components/CatalogSelects'
 import { QuickAddCatalogItem } from '../../../shared/components/QuickAddCatalogItem'
 import { MAX_PERIOD_DAYS, VITAL_FIELDS, randomVitals } from '../utils/vitals'
+import { decimalParser } from '../../../shared/utils/decimal.utils'
 
 interface Props {
   kind: Kind
@@ -353,10 +354,10 @@ export function RecordFormDrawer({ kind, open, record, onClose, onSaved }: Props
                 <InputNumber min={30} max={220} style={{ width: '100%' }} suffix="уд/мин" />
               </Form.Item>
               <Form.Item name="temperature" label="Температура" rules={[{ required: true }]} style={{ flex: 1 }}>
-                <InputNumber min={34} max={42} step={0.1} precision={1} style={{ width: '100%' }} suffix="°C" />
+                <InputNumber min={34} max={42} step={0.1} precision={1} parser={decimalParser} style={{ width: '100%' }} suffix="°C" />
               </Form.Item>
               <Form.Item name="alcohol_permille" label="Проба на алкоголь" rules={[{ required: true }]} style={{ flex: 1 }}>
-                <InputNumber min={0} max={5} step={0.01} precision={2} style={{ width: '100%' }} suffix="‰" />
+                <InputNumber min={0} max={5} step={0.01} precision={2} parser={decimalParser} style={{ width: '100%' }} suffix="‰" />
               </Form.Item>
             </Space.Compact>
             <Form.Item name="harmful_factors" label="Вредные производственные факторы">
