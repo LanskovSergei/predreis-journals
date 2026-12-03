@@ -194,7 +194,7 @@ class ContainerBuilder:
             if is_epl:
                 xml = build_record_xml(kind, rec)
                 xml_key = await self.storage.put(f"{base}/epl/{rid}/record.xml", xml)
-                pdf = await render_single_record_pdf(kind, rec, doc)
+                pdf = await render_single_record_pdf(kind, rec, doc, redact=False)
                 pdf_key = await self.storage.put(f"{base}/epl/{rid}/record.pdf", pdf)
             else:
                 if doc is None or not doc.xml_key:
@@ -203,12 +203,18 @@ class ContainerBuilder:
                     )
                 xml = await self._read_checked(doc.xml_key, doc.xml_sha256, f"{rid}/record.xml")
                 xml_key = doc.xml_key
-                pdf = (
-                    await self._read_checked(doc.pdf_key, doc.pdf_sha256, f"{rid}/record.pdf")
-                    if doc.pdf_key
-                    else b""
-                )
-                pdf_key = doc.pdf_key or ""
+                if kind is JournalKind.MEDICAL:
+                    # В электронном журнале показатели медосмотра не скрываются (решение
+                    # заказчика 02.12.2026); PDF, сохранённые при подписании, их скрывали.
+                    pdf = await render_single_record_pdf(kind, rec, doc, redact=False)
+                    pdf_key = await self.storage.put(f"{base}/records/{rid}/record.pdf", pdf)
+                else:
+                    pdf = (
+                        await self._read_checked(doc.pdf_key, doc.pdf_sha256, f"{rid}/record.pdf")
+                        if doc.pdf_key
+                        else b""
+                    )
+                    pdf_key = doc.pdf_key or ""
 
             xml_ref = FileRef(f"{prefix}/record.xml", sha256_hex(xml))
             plan.append(
@@ -309,6 +315,7 @@ class ContainerBuilder:
             period_to=period_to,
             title=JOURNAL_TITLES[kind],
             driver_genders=await catalog_genders(self.session, records),
+            redact=False,
         )
         journal.preview_pdf_key = await self.storage.put(f"{base}/journal-preview.pdf", preview)
         journal.xml_key = xml_key
@@ -359,6 +366,7 @@ class ContainerBuilder:
             period_to=period_to,
             title=JOURNAL_TITLES[journal.kind],
             driver_genders=await catalog_genders(self.session, records),
+            redact=False,
             stamp={
                 "serial": cert.serial,
                 "subject": cert.subject,

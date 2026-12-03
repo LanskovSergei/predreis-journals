@@ -108,7 +108,7 @@ class MedicalRecord(RecordMixin, Base):
     bp_diastolic: Mapped[int] = mapped_column(SmallInteger)
     pulse: Mapped[int] = mapped_column(SmallInteger)
     temperature: Mapped[Decimal] = mapped_column(Numeric(3, 1))
-    # Проба на алкоголь в промилле (‰); в шапке PDF — мг/л (форма Роспотребнадзора), значения скрыты.
+    # Проба на алкоголь в промилле (‰); в шапке PDF - mg/L (форма Роспотребнадзора).
     alcohol_permille: Mapped[Decimal] = mapped_column(Numeric(4, 2))
     # None — признак не определялся (автоматический осмотр «Водителя+» без живого медика).
     harmful_factors: Mapped[HarmfulFactors | None] = mapped_column(enum_col(HarmfulFactors))

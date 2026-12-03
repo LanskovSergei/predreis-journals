@@ -86,8 +86,13 @@ async def render_single_record_pdf(
     record: MedicalRecord | TechnicalRecord,
     doc: RecordDocument | None,
     fallback_gender: str | None = None,
+    *,
+    redact: bool = True,
 ) -> bytes:
-    """PDF одной записи (человекочитаемая часть электронного документа типа 1)."""
+    """PDF одной записи (человекочитаемая часть электронного документа типа 1).
+
+    redact=False - медицинские показатели видны (подписанная запись, электронный журнал).
+    """
     org = record.snapshot.get("organization", {})
     customer = {
         "name": org.get("short_name") or org.get("name", ""),
@@ -102,9 +107,10 @@ async def render_single_record_pdf(
         spec = build_spec(
             medical=True,
             title=MEDICAL_RECORD_TITLE,
-            rows=[medical_row(1, record, doc, fallback_gender)],
+            rows=[medical_row(1, record, doc, fallback_gender, redact=redact)],
             customer=customer,
             settings=get_settings(),
+            redacted=redact,
         )
     else:
         if not (
@@ -173,6 +179,7 @@ async def render_registry_pdf(
     title: str | None = None,
     stamp: dict[str, str] | None = None,
     driver_genders: dict[uuid.UUID, str] | None = None,
+    redact: bool = True,
 ) -> bytes:
     """Рендерит PDF-реестр записей (Выгрузка или человекочитаемая версия электронного журнала).
 
@@ -183,7 +190,7 @@ async def render_registry_pdf(
     medical = kind is JournalKind.MEDICAL
     if medical:
         rows = [
-            medical_row(i, r, docs.get(r.id), genders.get(r.driver_id))
+            medical_row(i, r, docs.get(r.id), genders.get(r.driver_id), redact=redact)
             for i, r in enumerate(records, 1)
             if isinstance(r, MedicalRecord)
         ]
@@ -201,6 +208,7 @@ async def render_registry_pdf(
         settings=get_settings(),
         period=(period_from, period_to),
         stamp=stamp,
+        redacted=redact,
     )
     return await render_pdf_async(spec)
 

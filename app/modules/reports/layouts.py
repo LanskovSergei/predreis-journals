@@ -28,12 +28,15 @@ CONCLUSION_GROUP_TITLE = (
 )
 HARMFUL_FACTORS_TITLE = (
     "Наличие/отсутствие признаков воздействия вредных и (или) опасных производственных "
-    "факторов, состояний и заболеваний, препятствующих выполнению трудовых обязанностей"
+    "факторов, состояний и заболеваний, препятствующих выполнению трудовых обязанностей, "
+    "в том числе алкогольного, наркотического или иного токсического опьянения "
+    "и остаточных явлений такого опьянения (с указанием этих признаков)"
 )
 ADMISSION_TITLE = (
-    "Прошел предрейсовый (предсменный) медицинский осмотр, к исполнению трудовых обязанностей:"
+    "Прошёл предрейсовый (предсменный), послерейсовый (послесменный) медицинский осмотр. "
+    "К исполнению трудовых обязанностей"
 )
-ALCOHOL_TITLE = "Проба на наличие алкоголя в выдыхаемом воздухе (мг/л)"
+ALCOHOL_TITLE = "Проба на наличие алкоголя в выдыхаемом воздухе (mg/L)"
 SIGNATURE_TITLE = (
     "Электронная подпись медицинского работника (№ сертификата, Владелец ЭЦП, Срок действия)"
 )
@@ -150,8 +153,12 @@ def build_spec(
     settings: Settings,
     period: tuple[str, str] | None = None,
     stamp: Mapping[str, str] | None = None,
+    redacted: bool = True,
 ) -> RegistrySpec:
-    """Собирает описание документа для журнала медосмотров или техконтроля."""
+    """Собирает описание документа для журнала медосмотров или техконтроля.
+
+    redacted - показатели скрыты (N/A); только тогда под таблицей пояснение про 323-ФЗ.
+    """
     left, right = _parties(customer, settings, with_license=medical)
     full_title = f"{title} в период с {period[0]} по {period[1]}" if period else title
     stamp_lines = (
@@ -173,7 +180,7 @@ def build_spec(
             widths_pct=MEDICAL_WIDTHS,
             aligns=MEDICAL_ALIGNS,
             rows=[medical_cells(r) for r in rows],
-            notice=MEDICAL_PRIVACY_NOTICE,
+            notice=MEDICAL_PRIVACY_NOTICE if redacted else None,
             stamp=stamp_lines,
             header_rows=2,
         )

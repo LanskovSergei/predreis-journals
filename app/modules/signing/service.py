@@ -354,7 +354,8 @@ class SigningService:
             ocsp_status=result.ocsp_status,
             signed_at=result.signed_at,
         )
-        pdf = await render_single_record_pdf(kind, record, doc)
+        # Подписанная запись - показатели не скрываются (решение заказчика 02.12.2026).
+        pdf = await render_single_record_pdf(kind, record, doc, redact=False)
         base = f"records/{kind.value}/{record.id}"
         doc.xml_key = job.content_key
         doc.pdf_key = await self.storage.put(f"{base}/record.pdf", pdf)

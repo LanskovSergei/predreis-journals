@@ -96,7 +96,7 @@ def _readme(kind: JournalKind, record: AnyRecord, doc: RecordDocument, sig_name:
         "",
         "Состав",
         "  record.xml — машиночитаемые данные записи",
-        "  record.pdf — человекочитаемая версия (медицинские показатели скрыты, 323-ФЗ)",
+        "  record.pdf — человекочитаемая версия записи",
         f"  {sig_name} — откреплённая подпись (CMS)",
         "  manifest.xml — перечень файлов с размерами и SHA-256",
         "",
@@ -134,16 +134,19 @@ async def build_record_package(
     rid = str(record.id)
     if record.source is RecordSource.EPL:
         xml = build_record_xml(kind, record)
-        pdf = await render_single_record_pdf(kind, record, doc, gender)
+        pdf = await render_single_record_pdf(kind, record, doc, gender, redact=False)
         sig_name, signed_file = "epl-title.sig", None
     else:
         if not doc.xml_key:
             raise ConflictError("У записи нет электронного документа", code="document_missing")
         xml = await _read_checked(storage, doc.xml_key, doc.xml_sha256, f"{rid}/record.xml")
+        # PDF - человекочитаемая копия, подпись относится к record.xml. Медосмотр
+        # рендерим заново без скрытия показателей: сохранённые при подписании до 02.12
+        # PDF скрывали их (N/A), а заказчик решил в подписанной записи их показывать.
         pdf = (
             await _read_checked(storage, doc.pdf_key, doc.pdf_sha256, f"{rid}/record.pdf")
-            if doc.pdf_key
-            else await render_single_record_pdf(kind, record, doc, gender)
+            if doc.pdf_key and kind is not JournalKind.MEDICAL
+            else await render_single_record_pdf(kind, record, doc, gender, redact=False)
         )
         sig_name, signed_file = "record.xml.sig", "record.xml"
     sig = await _read_checked(storage, doc.sig_key, None, f"{rid}/подпись")

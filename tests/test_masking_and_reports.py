@@ -136,8 +136,8 @@ async def test_registry_pdf_hides_medical_data_and_has_privacy_notice() -> None:
         "08:20",
         "стр. 1 из 1",
         "п. 18 Порядка",
-        "Прошел предрейсовый",
-        "мг/л",
+        "Прошёл предрейсовый",
+        "mg/L",
     ):
         assert visible in text, visible
     for secret in ("137/84", "36,6", "жалоб-нет-секрет"):
@@ -238,7 +238,7 @@ def test_medical_header_matches_protocol_form() -> None:
     assert by_pos[(11, 1)].text == HARMFUL_FACTORS_TITLE
     assert by_pos[(12, 1)].text == ADMISSION_TITLE
     assert by_pos[(10, 1)].text == ALCOHOL_TITLE
-    assert "mg/L" not in " ".join(c.text for c in MEDICAL_HEADER)
+    assert "(mg/L)" in ALCOHOL_TITLE  # латиницей, по просьбе заказчика 02.12.2026
 
 
 def test_texts_match_the_specification_verbatim() -> None:
@@ -291,3 +291,31 @@ def test_texts_match_the_specification_verbatim() -> None:
         "Федерального закона от 21.11.2011 № 323-ФЗ «Об основах охраны здоровья граждан в "
         "Российской Федерации»."
     )
+
+
+async def test_signed_record_and_journal_show_medical_data() -> None:
+    """Подписанная запись и электронный журнал: показатели видны, плашки 323-ФЗ нет.
+
+    Обычная выгрузка (ЛК клиента) по-прежнему скрывает их - см. тест выше.
+    """
+    rec = _medical()
+    doc = _doc(rec.id, JournalKind.MEDICAL)
+    single = _text(await render_single_record_pdf(JournalKind.MEDICAL, rec, doc, redact=False))
+    journal = _text(
+        await render_registry_pdf(
+            kind=JournalKind.MEDICAL,
+            customer={"name": "Тест", "inn": "7707083893", "address": "Москва"},
+            records=[rec],
+            docs={rec.id: doc},
+            period_from="01.10.2026",
+            period_to="31.10.2026",
+            redact=False,
+        )
+    )
+    for text in (single, journal):
+        flat = "".join(text.split())  # длинные слова переносятся по ячейке
+        for value in ("137/84", "36,6", "жалоб-нет-секрет"):
+            assert value in flat, value
+        assert "323-ФЗ" not in text
+    masked = _text(await render_single_record_pdf(JournalKind.MEDICAL, rec, doc))
+    assert "137/84" not in masked and "323-ФЗ" in masked

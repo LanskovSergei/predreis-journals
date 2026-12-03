@@ -51,8 +51,14 @@ def medical_row(
     rec: MedicalRecord,
     doc: RecordDocument | None,
     fallback_gender: str | None = None,
+    redact: bool = True,
 ) -> dict[str, Any]:
-    """Строка отчёта по медосмотрам; медицинские показатели заменяются на N/A (323-ФЗ)."""
+    """Строка отчёта по медосмотрам.
+
+    Args:
+        redact: Заменить медицинские показатели на N/A (323-ФЗ). Так в обычной выгрузке;
+            в PDF подписанной записи и электронного журнала показатели видны (решение заказчика).
+    """
     driver = rec.snapshot.get("driver", {})
     birth = driver.get("birth_date", "")
     if birth:
@@ -80,7 +86,7 @@ def medical_row(
         "phase": pre,
         "signature": signature_view(doc, rec.snapshot.get("specialist", {}).get("full_name")),
     }
-    return redact_medical(row)
+    return redact_medical(row) if redact else row
 
 
 def technical_row(n: int, rec: TechnicalRecord, doc: RecordDocument | None) -> dict[str, Any]:
