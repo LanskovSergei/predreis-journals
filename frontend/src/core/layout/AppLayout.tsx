@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Button, Dropdown, Grid, Layout, Menu, Typography, type MenuProps } from 'antd'
+import { Alert, Button, Dropdown, Grid, Layout, Menu, Typography, type MenuProps } from 'antd'
 import {
   ArrowLeftOutlined,
   DashboardOutlined,
@@ -82,6 +82,11 @@ export function AppLayout() {
     user?.full_name ||
     [platformUser?.lastName, platformUser?.firstName, platformUser?.middleName].filter(Boolean).join(' ')
   const roleLabel = user ? roleLabels[user.role] ?? user.role : ''
+  // Почта из токена (журналы) и из профиля платформы в браузере разошлись: в двух
+  // вкладках одного браузера открыты разные учётки, и одна перебила вход другой.
+  const accountMismatch = Boolean(
+    user?.email && platformUser?.email && user.email.toLowerCase() !== platformUser.email.toLowerCase(),
+  )
 
   const logout = () => {
     TokenService.clear()
@@ -164,13 +169,22 @@ export function AppLayout() {
             ) : null}
             <Dropdown menu={{ items: userMenu }} placement="bottomRight" trigger={['hover']}>
               <Button type="text" icon={<UserOutlined />}>
-                {platformUser?.email ?? 'Профиль'}
+                {user?.email ?? platformUser?.email ?? 'Профиль'}
               </Button>
             </Dropdown>
           </Header>
         )}
 
         <Content className={styles.content} style={{ background: brandColors.background }}>
+          {accountMismatch ? (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 16 }}
+              message={`Журналы открыты под учётной записью ${user?.email}, а на платформе в этом браузере — ${platformUser?.email}`}
+              description="В одном браузере может быть открыта только одна учётная запись: вкладки с разными учётками перебивают вход друг другу. Для второй учётки используйте другой браузер или окно инкогнито. Чтобы работать под нужной учёткой, выйдите и войдите заново."
+            />
+          ) : null}
           <Outlet />
         </Content>
       </Layout>

@@ -12,6 +12,8 @@ export interface Me {
   user_id: string
   role: Role
   full_name: string | null
+  /** Почта учётки из текущего токена (та же, что и роль). */
+  email?: string | null
   organization_id: string | null
   permissions: string[]
   journals: Kind[]

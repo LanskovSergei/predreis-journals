@@ -32,6 +32,10 @@ async def me(
         "user_id": principal.user_id,
         "role": principal.role,
         "full_name": principal.full_name,
+        # Почта - из того же токена, что и роль: раньше шапка брала почту из
+        # сохранённого в браузере профиля, и при двух учётках в одном браузере
+        # показывала почту одной учётки с ролью другой.
+        "email": principal.email,
         "organization_id": principal.org_id,
         "permissions": sorted(
             p.value for p in PERMISSION_ROLES if has_permission(principal.role, p)
