@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Modal, Form, Input, DatePicker, Radio, Button, Typography, Space } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
@@ -59,6 +59,18 @@ export function PersonVehicleFormModal({
   const isEdit = editing !== null && editing !== 'new'
   const isPlatform = isEdit && editing.origin === 'platform'
   const isDriver = kind === 'drivers'
+
+  // «Сохранить» активна, только когда заполнены обязательные поля: иначе кнопка выглядела
+  // доступной, а по нажатию появлялись ошибки (правки 03.12.2026).
+  const values = Form.useWatch([], form)
+  const [complete, setComplete] = useState(false)
+  useEffect(() => {
+    if (!editing) return
+    form
+      .validateFields({ validateOnly: true })
+      .then(() => setComplete(true))
+      .catch(() => setComplete(false))
+  }, [values, editing, form])
 
   useEffect(() => {
     if (!editing) return
@@ -236,6 +248,7 @@ export function PersonVehicleFormModal({
       okText="Сохранить"
       cancelText="Отмена"
       confirmLoading={saving}
+      okButtonProps={{ disabled: !complete }}
       destroyOnHidden
       width={640}
       styles={{ body: { maxHeight: '70vh', overflowY: 'auto' } }}
