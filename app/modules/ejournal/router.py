@@ -12,7 +12,7 @@ from app.core.errors import NotFoundError
 from app.core.security import Principal, get_principal
 from app.core.storage import get_storage
 from app.domain.enums import EJournalStatus, JournalKind
-from app.integrations.predreis.client import SignGateway, get_sign_gateway
+from app.integrations.predreis.client import SignGateway, UserNotifier, get_sign_gateway
 from app.modules.ejournal.schemas import EJournalCreate, EJournalOut, RejectIn
 from app.modules.ejournal.service import EJournalService
 
@@ -20,8 +20,13 @@ router = APIRouter(prefix="/ejournals", tags=["Электронные журна
 
 
 def _service(session: AsyncSession, gateway: SignGateway) -> EJournalService:
-    """Создаёт сервис электронных журналов."""
-    return EJournalService(session, gateway)
+    """Создаёт сервис электронных журналов.
+
+    Шлюз подписи в проде - клиент Предрейса, он же отправляет уведомления; в тестах это
+    заглушка, и уведомлений нет, если она их не умеет.
+    """
+    notifier = gateway if isinstance(gateway, UserNotifier) else None
+    return EJournalService(session, gateway, notifier=notifier)
 
 
 @router.get("", response_model=list[EJournalOut], summary="Список электронных журналов")

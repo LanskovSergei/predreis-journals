@@ -286,3 +286,61 @@ async def test_journal_xml_does_not_leak_when_no_epl_signature(
     xml = await storage.get(journal.xml_key or "")
     assert b"<Signature" not in xml and b'source="epl"' in xml
     assert uuid.UUID(str(journal.id))
+
+
+class _Notifier:
+    """Запоминает уведомления, которые журналы просят отправить платформу."""
+
+    def __init__(self) -> None:
+        self.sent: list[dict] = []
+
+    async def notify_user(self, user_id, *, event_type, title, body, link):
+        self.sent.append({"user_id": user_id, "event_type": event_type, "body": body})
+        return True
+
+
+async def test_reject_notifies_manager_who_submitted(
+    session: AsyncSession, storage: LocalStorage
+) -> None:
+    """Причина отклонения уходит уведомлением менеджеру, который отправил журнал на подпись."""
+    w = await _medical_world(session, storage)
+    manager, sa = principal(Role.PREDREIS, w.manager.id), principal(Role.SA)
+    notifier = _Notifier()
+    svc = EJournalService(session, FakeSigner(), storage=storage, notifier=notifier)
+    draft = await svc.create(manager, _create_data(w, JournalKind.MEDICAL))
+    await svc.submit(manager, draft.id)
+    await svc.reject(sa, draft.id, "нет записи за 05.10")
+    assert len(notifier.sent) == 1
+    sent = notifier.sent[0]
+    assert sent["user_id"] == w.manager.id and sent["event_type"] == "journal_rejected"
+    assert "нет записи за 05.10" in sent["body"]
+
+
+async def test_sa_deletes_own_unsigned_journal(
+    session: AsyncSession, storage: LocalStorage
+) -> None:
+    """СА сформировал журнал сам: удаляет его без «отклонения», записи свободны.
+
+    Чужой журнал на подписи удалить нельзя - только отклонить.
+    """
+    w = await _medical_world(session, storage)
+    manager = principal(Role.PREDREIS, w.manager.id)
+    sa = principal(Role.SA)
+    svc = EJournalService(session, FakeSigner(), storage=storage, notifier=_Notifier())
+
+    foreign = await svc.create(manager, _create_data(w, JournalKind.MEDICAL))
+    await svc.submit(manager, foreign.id)
+    with pytest.raises(ConflictError):
+        await svc.cancel(sa, foreign.id)
+    await svc.reject(sa, foreign.id, None)
+
+    own = await svc.create(sa, _create_data(w, JournalKind.MEDICAL))
+    await svc.submit(sa, own.id)
+    staged = [own.xml_key, own.preview_pdf_key]
+    await svc.cancel(sa, own.id)
+    for key in staged:
+        with pytest.raises(FileNotFoundError):
+            await storage.get(key or "")
+    again = await svc.create(manager, _create_data(w, JournalKind.MEDICAL))
+    await svc.submit(manager, again.id)
+    assert again.status is EJournalStatus.AWAITING_SIGNATURE

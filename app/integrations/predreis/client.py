@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from functools import lru_cache
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, Protocol, runtime_checkable
 
 import httpx
 
@@ -26,6 +26,7 @@ TOKEN_PATH = "/api/v1/service/token"  # noqa: S105 — путь метода, н
 CATALOG_PATH = "/api/v1/service/catalogs/{entity}"
 SIGN_PATH = "/api/v1/service/sign"
 VERIFY_PATH = "/api/v1/service/users/verify"
+NOTIFY_PATH = "/api/v1/service/notifications"
 CERTIFICATES_PATH = "/api/v1/service/certificates"
 TOKEN_LEEWAY_S = 60
 
@@ -100,6 +101,17 @@ class SignResult:
     certificate: CertInfo | None
     ocsp_status: str | None
     signed_at: datetime
+
+
+@runtime_checkable
+class UserNotifier(Protocol):
+    """Отправка уведомлений пользователям платформы."""
+
+    async def notify_user(
+        self, user_id: uuid.UUID, *, event_type: str, title: str, body: str, link: str | None
+    ) -> bool:
+        """Создаёт уведомление; True - создано."""
+        ...
 
 
 class SignGateway(Protocol):
@@ -284,6 +296,27 @@ class PredreisClient:
                 raise UpstreamError("Предрейс недоступен") from exc
             return resp.json() if resp.content else None
         raise UpstreamError("Предрейс отклонил токен")  # pragma: no cover
+
+    async def notify_user(
+        self, user_id: uuid.UUID, *, event_type: str, title: str, body: str, link: str | None
+    ) -> bool:
+        """Уведомление пользователю платформы (журнал уведомлений ЛК и push).
+
+        Returns:
+            True, если платформа создала уведомление.
+        """
+        data = await self._request(
+            "POST",
+            NOTIFY_PATH,
+            json={
+                "user_id": str(user_id),
+                "event_type": event_type,
+                "title": title,
+                "body": body,
+                "link": link,
+            },
+        )
+        return bool(isinstance(data, dict) and data.get("created"))
 
     # --- пользователи ------------------------------------------------------------------------
     async def user_login(self, email: str, password: str) -> UserLogin:

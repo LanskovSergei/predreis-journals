@@ -19,8 +19,9 @@ const STATUS: Record<EJournalStatus, { label: string; color: string }> = {
 }
 
 export function EJournalsPage() {
-  const { hasPermission } = useAuth()
+  const { hasPermission, user } = useAuth()
   const { modal } = App.useApp()
+  const canSign = (k: Kind) => hasPermission(`${k}:ejournal_sign`)
   const {
     items, loading,
     kind, setKind,
@@ -28,10 +29,28 @@ export function EJournalsPage() {
     createOpen, setCreateOpen,
     creating, create,
     runAction, openFile
-  } = useEJournals()
+  } = useEJournals(canSign)
 
   const buildKinds = (['medical', 'technical'] as Kind[]).filter((k) => hasPermission(`${k}:ejournal_build`))
-  const canSign = (k: Kind) => hasPermission(`${k}:ejournal_sign`)
+  // Журнал, который СА сформировал сам: вместо «Отправить на подпись» / «Отклонить» -
+  // «Подписать» и «Удалить» (правки 02.12.2026).
+  const isOwnForSigner = (j: EJournal) => canSign(j.kind) && j.created_by === user?.user_id
+
+  const signDraft = (j: EJournal) =>
+    runAction(async () => {
+      await JournalsService.submitEJournal(j.id)
+      await JournalsService.signEJournal(j.id)
+    }, 'Журнал отправлен на подпись')
+
+  const askDelete = (j: EJournal) =>
+    modal.confirm({
+      title: 'Удалить журнал?',
+      content: 'Записи журнала снова станут обычными подписанными, их можно будет включить в новый журнал.',
+      okText: 'Удалить',
+      okButtonProps: { danger: true },
+      cancelText: 'Отмена',
+      onOk: () => runAction(() => JournalsService.deleteEJournal(j.id), 'Журнал удалён'),
+    })
 
   const askSign = (j: EJournal) =>
     modal.confirm({
@@ -71,7 +90,17 @@ export function EJournalsPage() {
 
   const actions = (j: EJournal) => (
     <Space size={4} wrap>
-      {j.status === 'draft' && hasPermission(`${j.kind}:ejournal_build`) && (
+      {j.status === 'draft' && isOwnForSigner(j) && (
+        <>
+          <Button size="small" type="primary" onClick={() => void signDraft(j)}>
+            Подписать
+          </Button>
+          <Button size="small" type="text" danger onClick={() => askDelete(j)}>
+            Удалить
+          </Button>
+        </>
+      )}
+      {j.status === 'draft' && !isOwnForSigner(j) && hasPermission(`${j.kind}:ejournal_build`) && (
         <>
           <Button size="small" type="primary" ghost onClick={() => void runAction(() => JournalsService.submitEJournal(j.id), 'Журнал отправлен на подпись СА')}>
             Отправить на подпись
@@ -86,9 +115,15 @@ export function EJournalsPage() {
           <Button size="small" type="primary" onClick={() => askSign(j)}>
             Подписать
           </Button>
-          <Button size="small" danger onClick={() => askReject(j)}>
-            Отклонить
-          </Button>
+          {isOwnForSigner(j) ? (
+            <Button size="small" type="text" danger onClick={() => askDelete(j)}>
+              Удалить
+            </Button>
+          ) : (
+            <Button size="small" danger onClick={() => askReject(j)}>
+              Отклонить
+            </Button>
+          )}
         </>
       )}
       {j.status !== 'draft' && j.status !== 'rejected' && (

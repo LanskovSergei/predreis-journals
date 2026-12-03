@@ -124,6 +124,10 @@ export function PersonVehicleFormModal({
       </Form.Item>
     )
 
+  // По ТЗ при добавлении все поля обязательны (кроме диагностической карты). При правке
+  // не требуем: у карточек с платформы и старых карточек части данных может не быть.
+  const required = (message: string) => (isEdit ? [] : [{ required: true, message }])
+
   const driverFields = (prefix?: (string | number)[], lockPlatform?: boolean) => (
     <>
       <Form.Item
@@ -133,7 +137,11 @@ export function PersonVehicleFormModal({
       >
         <Input disabled={lockPlatform} />
       </Form.Item>
-      <Form.Item name={prefix ? [...prefix, 'gender'] : 'gender'} label="Пол">
+      <Form.Item
+        name={prefix ? [...prefix, 'gender'] : 'gender'}
+        label="Пол"
+        rules={required('Укажите пол')}
+      >
         <Radio.Group
           optionType="button"
           options={[
@@ -142,27 +150,38 @@ export function PersonVehicleFormModal({
           ]}
         />
       </Form.Item>
-      <Form.Item name={prefix ? [...prefix, 'birth_date'] : 'birth_date'} label="Дата рождения">
+      <Form.Item
+        name={prefix ? [...prefix, 'birth_date'] : 'birth_date'}
+        label="Дата рождения"
+        rules={required('Укажите дату рождения')}
+      >
         <DatePicker format="DD.MM.YYYY" style={{ width: '100%' }} disabled={lockPlatform} />
       </Form.Item>
-      <Form.Item name={prefix ? [...prefix, 'snils'] : 'snils'} label="СНИЛС">
+      <Form.Item
+        name={prefix ? [...prefix, 'snils'] : 'snils'}
+        label="СНИЛС"
+        rules={required('Укажите СНИЛС')}
+      >
         <Input />
       </Form.Item>
       <Form.Item
         name={prefix ? [...prefix, 'license_number'] : 'license_number'}
         label="Номер ВУ"
+        rules={required('Укажите номер ВУ')}
       >
         <Input disabled={lockPlatform} />
       </Form.Item>
       <Form.Item
         name={prefix ? [...prefix, 'license_issued_at'] : 'license_issued_at'}
         label="Дата выдачи ВУ"
+        rules={required('Укажите дату выдачи ВУ')}
       >
         <DatePicker format="DD.MM.YYYY" style={{ width: '100%' }} />
       </Form.Item>
       <Form.Item
         name={prefix ? [...prefix, 'license_valid_until'] : 'license_valid_until'}
         label="Срок действия ВУ"
+        rules={required('Укажите срок действия ВУ')}
       >
         <DatePicker format="DD.MM.YYYY" style={{ width: '100%' }} />
       </Form.Item>
@@ -185,7 +204,11 @@ export function PersonVehicleFormModal({
       >
         <Input disabled={lockPlatform} />
       </Form.Item>
-      <Form.Item name={prefix ? [...prefix, 'vehicle_type'] : 'vehicle_type'} label="Тип ТС">
+      <Form.Item
+        name={prefix ? [...prefix, 'vehicle_type'] : 'vehicle_type'}
+        label="Тип ТС"
+        rules={required('Укажите тип ТС')}
+      >
         <Input disabled={lockPlatform} />
       </Form.Item>
       <Form.Item

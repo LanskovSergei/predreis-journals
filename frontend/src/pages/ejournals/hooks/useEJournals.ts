@@ -5,7 +5,13 @@ import { ApiErrorUtils } from '../../../shared/utils/error.utils'
 import type { EJournal, EJournalStatus, Kind } from '../../../shared/types/api.types'
 import { saveBlob } from '../../../shared/utils/labels'
 
-export function useEJournals() {
+/**
+ * Список электронных журналов и действия над ними.
+ *
+ * @param canSign - может ли пользователь подписывать журналы этого вида (СА). Свой журнал СА
+ *   не «отправляет на подпись» сам себе: после формирования он сразу готов к подписи.
+ */
+export function useEJournals(canSign: (kind: Kind) => boolean = () => false) {
   const { message } = App.useApp()
   const [items, setItems] = useState<EJournal[]>([])
   const [loading, setLoading] = useState(true)
@@ -68,7 +74,17 @@ export function useEJournals() {
         period_from: from.format('YYYY-MM-DD'),
         period_to: to.format('YYYY-MM-DD'),
       })
-      message.success(`Черновик журнала сформирован: записей ${journal.record_count}`)
+      if (canSign(journal.kind)) {
+        // СА формирует журнал для себя: собираем пакет сразу, чтобы были PDF и «Подписать».
+        try {
+          await JournalsService.submitEJournal(journal.id)
+          message.success(`Журнал сформирован: записей ${journal.record_count}. Проверьте PDF и подпишите`)
+        } catch (err) {
+          message.warning(ApiErrorUtils.getMessage(err, 'Журнал сохранён черновиком'))
+        }
+      } else {
+        message.success(`Черновик журнала сформирован: записей ${journal.record_count}`)
+      }
       setCreateOpen(false)
       await load(true)
     } catch (err) {

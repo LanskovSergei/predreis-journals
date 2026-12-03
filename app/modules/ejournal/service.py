@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import uuid
 from datetime import date, datetime, timezone
 from typing import Any
@@ -11,7 +12,13 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.errors import ConflictError, ForbiddenError, NotFoundError, ValidationFailedError
+from app.core.errors import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    UpstreamError,
+    ValidationFailedError,
+)
 from app.core.security import Principal
 from app.core.storage import Storage, get_storage
 from app.core.timeutils import local_day_bounds
@@ -24,7 +31,7 @@ from app.domain.enums import (
     SignTarget,
 )
 from app.domain.permissions import RECORD_PERMS, Permission, has_permission
-from app.integrations.predreis.client import SignGateway, SignResult
+from app.integrations.predreis.client import SignGateway, SignResult, UserNotifier
 from app.models.catalog import Organization
 from app.models.documents import EJournal, EJournalItem, SignJob
 from app.models.records import AnyRecord, record_model
@@ -48,6 +55,9 @@ def _eligible(model: Any, organization_id: uuid.UUID, start: date, end: date) ->
     ]
 
 
+logger = logging.getLogger(__name__)
+
+
 class EJournalService:
     """Жизненный цикл электронного журнала."""
 
@@ -57,10 +67,12 @@ class EJournalService:
         gateway: SignGateway,
         builder: PackageBuilder | None = None,
         storage: Storage | None = None,
+        notifier: UserNotifier | None = None,
     ) -> None:
-        """Принимает сессию, шлюз подписи, строителя контейнера и хранилище файлов."""
+        """Принимает сессию, шлюз подписи, строителя контейнера, хранилище и уведомления."""
         self.session = session
         self.gateway = gateway
+        self.notifier = notifier
         self.storage = storage or get_storage()
         self.builder: PackageBuilder = builder or ContainerBuilder(session, self.storage)
 
@@ -148,11 +160,25 @@ class EJournalService:
         return journal
 
     async def cancel(self, principal: Principal, journal_id: uuid.UUID) -> None:
-        """Кнопка «Отмена»: удаляет черновик."""
+        """Кнопка «Удалить»: удаляет черновик.
+
+        СА может удалить и журнал, который сам сформировал и ещё не подписал (он сразу
+        ждёт его подписи): записи освобождаются, как при отклонении, а журнал удаляется -
+        отклонять самому себе с причиной незачем.
+        """
         journal = await self._get(journal_id, for_update=True)
-        self._require(principal, journal.kind, build=True)
-        if journal.status is not EJournalStatus.DRAFT:
-            raise ConflictError("Отменить можно только черновик", code="invalid_status")
+        staged_keys: list[str] = []
+        own_unsigned = (
+            journal.status is EJournalStatus.AWAITING_SIGNATURE
+            and journal.created_by == principal.user_id
+        )
+        if own_unsigned:
+            self._require(principal, journal.kind, build=False)
+            staged_keys = await self._release(journal)
+        elif journal.status is EJournalStatus.DRAFT:
+            self._require(principal, journal.kind, build=True)
+        else:
+            raise ConflictError("Удалить можно только черновик", code="invalid_status")
         await self.session.delete(journal)
         await append_audit(
             self.session,
@@ -160,8 +186,27 @@ class EJournalService:
             action="ejournal.cancel",
             entity_type="ejournal",
             entity_id=str(journal_id),
+            payload={"own_unsigned": True} if own_unsigned else None,
         )
         await self.session.commit()
+        await self.builder.delete_files(staged_keys)
+
+    async def _release(self, journal: EJournal) -> list[str]:
+        """Возвращает записи журнала в тип Б и снимает пакет; ключи файлов удалить после commit."""
+        model = record_model(journal.kind)
+        await self.session.execute(
+            update(model)
+            .where(model.reserved_journal_id == journal.id)
+            .values(reserved_journal_id=None)
+        )
+        items = (
+            await self.session.execute(
+                select(EJournalItem).where(EJournalItem.journal_id == journal.id)
+            )
+        ).scalars()
+        for item in items:
+            await self.session.delete(item)
+        return self.builder.discard(journal)
 
     async def submit(self, principal: Principal, journal_id: uuid.UUID) -> EJournal:
         """Кнопка «Отправить»: резервирует записи, собирает пакет, отправляет на подпись СА."""
@@ -284,20 +329,7 @@ class EJournalService:
         self._require(principal, journal.kind, build=False)
         if journal.status is not EJournalStatus.AWAITING_SIGNATURE:
             raise ConflictError("Журнал не ожидает подписи", code="invalid_status")
-        model = record_model(journal.kind)
-        await self.session.execute(
-            update(model)
-            .where(model.reserved_journal_id == journal.id)
-            .values(reserved_journal_id=None)
-        )
-        items = (
-            await self.session.execute(
-                select(EJournalItem).where(EJournalItem.journal_id == journal.id)
-            )
-        ).scalars()
-        for item in items:
-            await self.session.delete(item)
-        staged_keys = self.builder.discard(journal)
+        staged_keys = await self._release(journal)
         journal.status = EJournalStatus.REJECTED
         journal.rejected_by = principal.user_id
         journal.reject_reason = reason
@@ -312,4 +344,32 @@ class EJournalService:
         )
         await self.session.commit()
         await self.builder.delete_files(staged_keys)
+        await self._notify_rejected(journal, principal, reason)
         return journal
+
+    async def _notify_rejected(
+        self, journal: EJournal, principal: Principal, reason: str | None
+    ) -> None:
+        """Сообщает менеджеру, отправившему журнал на подпись, что СА его отклонил.
+
+        Уведомление - не повод откатывать отклонение: при сбое платформы только пишем в лог.
+        """
+        if self.notifier is None or journal.created_by == principal.user_id:
+            return
+        org = await self.session.get(Organization, journal.organization_id)
+        org_name = (org.short_name or org.name) if org else "организации"
+        kind = "медосмотров" if journal.kind is JournalKind.MEDICAL else "техконтроля"
+        period = f"{journal.period_from:%d.%m.%Y} — {journal.period_to:%d.%m.%Y}"
+        try:
+            await self.notifier.notify_user(
+                journal.created_by,
+                event_type="journal_rejected",
+                title="Электронный журнал отклонён",
+                body=(
+                    f"Журнал {kind} {org_name} за {period} отклонён. "
+                    f"Причина: {(reason or '').strip() or 'не указана'}."
+                ),
+                link="/journals/ejournals",
+            )
+        except UpstreamError:
+            logger.warning("Не удалось уведомить об отклонении журнала %s", journal.id)
