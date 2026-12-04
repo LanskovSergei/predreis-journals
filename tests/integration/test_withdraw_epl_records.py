@@ -56,3 +56,25 @@ async def test_withdraw_from_signed_journal(session: AsyncSession, storage: Loca
     # Журнал за период можно сформировать заново - уже без изъятой записи.
     again = await svc.create(manager, _create_data(w, JournalKind.TECHNICAL))
     assert again.record_count == 1
+
+
+async def test_drop_signed_journal(session: AsyncSession, storage: LocalStorage) -> None:
+    """Журнал удаляется целиком с файлами, записи остаются подписанными (тип Б)."""
+    w = await seed(session)
+    await _ingest(session, storage, "T3", w)
+    manager, sa = principal(Role.PREDREIS, w.manager.id), principal(Role.SA)
+    gateway = FakeSigner()
+    svc = EJournalService(session, gateway, storage=storage)
+    draft = await svc.create(manager, _create_data(w, JournalKind.TECHNICAL))
+    await svc.submit(manager, draft.id)
+    await sign_journal_now(session, gateway, storage, svc, sa, draft.id)
+    zip_key = (await session.get(EJournal, draft.id, populate_existing=True)).zip_key  # type: ignore[union-attr]
+    assert zip_key and storage._path(zip_key).exists()
+
+    await withdraw(session, storage, [], apply=True, journal_ids=[draft.id], drop=True)
+    assert await session.get(EJournal, draft.id, populate_existing=True) is None
+    assert not storage._path(zip_key).exists()
+    rec = (
+        await session.execute(select(TechnicalRecord).execution_options(populate_existing=True))
+    ).scalar_one()
+    assert rec.status is RecordStatus.SIGNED and rec.reserved_journal_id is None
