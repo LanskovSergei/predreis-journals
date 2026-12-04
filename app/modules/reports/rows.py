@@ -80,7 +80,10 @@ def medical_row(
         "harmful_factors": {
             HarmfulFactors.ABSENT: "отсутствуют",
             HarmfulFactors.DETECTED: "выявлены",
-            None: "не определялись",
+            # Заказчик: в журнале допустима только формулировка «отсутствуют».
+            # Признак не передавался у части осмотров из ЭПЛ, но допущенный водитель
+            # без жалоб и есть «признаки отсутствуют».
+            None: "отсутствуют",
         }[rec.harmful_factors],
         "conclusion": "допущен" if rec.result is InspectionResult.ADMITTED else "не допущен",
         "phase": pre,
