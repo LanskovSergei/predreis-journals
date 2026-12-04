@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Button, InputNumber, Popover, Space, TimePicker, Typography } from 'antd'
 import { EditOutlined } from '@ant-design/icons'
 import type { Dayjs } from 'dayjs'
-import { fromPickerValue, toPickerValue } from '../../../shared/utils/time'
+import { fromPickerValue, toPickerValue, TIME_INPUT_FORMATS } from '../../../shared/utils/time'
 import { formatDateTime } from '../../../shared/utils/labels'
 
 interface EditorProps<T> {
@@ -97,7 +97,7 @@ export function TimeEditCell({
       renderEditor={(v, set, save) => (
         <TimePicker
           value={v}
-          format="HH:mm"
+          format={TIME_INPUT_FORMATS}
           minuteStep={1}
           needConfirm={false}
           allowClear={false}

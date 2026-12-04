@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { App, Button, DatePicker, Drawer, Form, Input, InputNumber, Radio, Segmented, Space, TimePicker } from 'antd'
 import type { Dayjs } from 'dayjs'
-import { fromPickerValue, nowForPicker, toPickerValue } from '../../../shared/utils/time'
+import { fromPickerValue, nowForPicker, toPickerValue, TIME_INPUT_FORMATS } from '../../../shared/utils/time'
 import { JournalsService } from '../../../core/api/journals.service'
 import { ApiErrorUtils } from '../../../shared/utils/error.utils'
 import type { AnyRecord, Kind, MedicalRecord, TechnicalRecord } from '../../../shared/types/api.types'
@@ -327,7 +327,7 @@ export function RecordFormDrawer({ kind, open, record, onClose, onSaved }: Props
               style={{ flex: 1 }}
             >
               <TimePicker
-                format="HH:mm"
+                format={TIME_INPUT_FORMATS}
                 style={{ width: '100%' }}
                 onChange={() => {
                   setTimeTouched(true)

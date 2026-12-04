@@ -26,3 +26,9 @@ export const nowForPicker = (): Dayjs => dayjs(dayjs().tz(BUSINESS_TZ).format('Y
 /** Значение поля (московские «часы на стене») → момент для API с московским смещением. */
 export const fromPickerValue = (value: Dayjs): string =>
   dayjs.tz(value.format('YYYY-MM-DDTHH:mm:00'), BUSINESS_TZ).format()
+
+/**
+ * Форматы ввода времени. Первый - для показа, остальные позволяют набрать время без
+ * двоеточия четырьмя цифрами: «2120» -> 21:20, «0930» -> 09:30 (просьба менеджеров, 04.12.2026).
+ */
+export const TIME_INPUT_FORMATS = ['HH:mm', 'HHmm', 'H:mm']
