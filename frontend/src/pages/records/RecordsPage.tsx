@@ -84,7 +84,7 @@ export function RecordsPage({ kind }: { kind: Kind }) {
   const [formOpen, setFormOpen] = useState(params.get('create') === '1')
   const [editing, setEditing] = useState<AnyRecord | null>(null)
 
-  const { data, loading, load, setTrackedSigning } = useRecordsQuery(kind, filters, page, text.searchParam)
+  const { data, loading, load, replaceItem, setTrackedSigning } = useRecordsQuery(kind, filters, page, text.searchParam)
 
   // Действия по записям, которые уже показывались: отметка может охватывать несколько страниц.
   // Кнопки над таблицей считают только те отмеченные записи, с которыми действие возможно.
@@ -102,7 +102,8 @@ export function RecordsPage({ kind }: { kind: Kind }) {
   // Быстрая правка времени и одометра прямо из списка (правки 04.12.2026).
   const quickEdit = async (record: AnyRecord, patch: Record<string, unknown>) => {
     try {
-      await JournalsService.updateRecord(kind, record.id, patch)
+      const updated = await JournalsService.updateRecord(kind, record.id, patch)
+      replaceItem(updated)
       message.success('Сохранено')
       void load(true)
     } catch (err) {

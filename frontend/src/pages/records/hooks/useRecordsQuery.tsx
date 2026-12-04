@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { App, Space, Typography } from 'antd'
 import { JournalsService } from '../../../core/api/journals.service'
 import { ApiErrorUtils } from '../../../shared/utils/error.utils'
@@ -27,19 +27,38 @@ export function useRecordsQuery(kind: Kind, filters: RecordsFilters, page: numbe
     return q
   }, [filters, page, searchParam])
 
+  // Номер последнего запроса списка: ответ на более ранний запрос, пришедший позже,
+  // не должен затирать свежие данные (иначе после правки из списка видно старое значение).
+  const requestSeq = useRef(0)
+
   const load = useCallback(
     async (quiet = false) => {
+      const seq = ++requestSeq.current
       if (!quiet) setLoading(true)
       try {
-        setData(await JournalsService.getRecords(kind, queryParams))
+        const page = await JournalsService.getRecords(kind, queryParams)
+        if (seq === requestSeq.current) setData(page)
       } catch (err) {
-        if (!quiet) message.error(ApiErrorUtils.getMessage(err, 'Не удалось загрузить записи'))
+        if (!quiet && seq === requestSeq.current) {
+          message.error(ApiErrorUtils.getMessage(err, 'Не удалось загрузить записи'))
+        }
       } finally {
         if (!quiet) setLoading(false)
       }
     },
     [kind, queryParams, message]
   )
+
+  /** Подставляет обновлённую запись в список сразу, не дожидаясь перезагрузки. */
+  const replaceItem = useCallback((updated: AnyRecord) => {
+    // Запрос, начатый до правки, мог вернуть старые данные - отменяем его результат.
+    requestSeq.current += 1
+    setData((prev) =>
+      prev
+        ? { ...prev, items: prev.items.map((r) => (r.id === updated.id ? { ...r, ...updated } : r)) }
+        : prev
+    )
+  }, [])
 
   useEffect(() => {
     void load()
@@ -106,5 +125,5 @@ export function useRecordsQuery(kind: Kind, filters: RecordsFilters, page: numbe
     }
   }, [data, notification, trackedSigning])
 
-  return { data, loading, load, setTrackedSigning }
+  return { data, loading, load, replaceItem, setTrackedSigning }
 }
