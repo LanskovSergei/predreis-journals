@@ -38,3 +38,17 @@ async def process_sign_jobs(ctx: dict[str, Any]) -> dict[str, int]:
     if any(counts.values()):
         logger.info("Задачи подписи: %s", counts)
     return counts
+
+
+async def reconcile_epl(ctx: dict[str, Any]) -> dict[str, Any]:
+    """Сверка с Предрейсом: недостающие осмотры из ЭПЛ Предрейс отправит заново."""
+    from app.modules.integration.reconcile import RECONCILE_DAYS, collect_present
+
+    async with get_sessionmaker()() as session:
+        present = await collect_present(session, days=RECONCILE_DAYS)
+    result = await get_predreis_client().reconcile_epl(sorted(present), days=RECONCILE_DAYS)
+    if result.get("missing"):
+        logger.warning("Сверка с Предрейсом: %s", result)
+    else:
+        logger.info("Сверка с Предрейсом: расхождений нет (%s)", result.get("expected"))
+    return result

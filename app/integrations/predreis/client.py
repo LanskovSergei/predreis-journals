@@ -27,6 +27,7 @@ CATALOG_PATH = "/api/v1/service/catalogs/{entity}"
 SIGN_PATH = "/api/v1/service/sign"
 VERIFY_PATH = "/api/v1/service/users/verify"
 NOTIFY_PATH = "/api/v1/service/notifications"
+RECONCILE_PATH = "/api/v1/service/journal/reconcile"
 CERTIFICATES_PATH = "/api/v1/service/certificates"
 TOKEN_LEEWAY_S = 60
 
@@ -317,6 +318,21 @@ class PredreisClient:
             },
         )
         return bool(isinstance(data, dict) and data.get("created"))
+
+    async def reconcile_epl(self, present: Sequence[str], *, days: int) -> dict[str, Any]:
+        """Сверка с Предрейсом: что получено по ЭПЛ; недостающее Предрейс отправит заново.
+
+        Args:
+            present: Полученные пары вида ``"<waybill_id>:<title_number>"``.
+            days: Глубина сверки по дате рейса.
+
+        Returns:
+            Итог сверки от Предрейса (ожидалось, не хватает, переотправлено).
+        """
+        data = await self._request(
+            "POST", RECONCILE_PATH, json={"days": days, "present": list(present)}
+        )
+        return data if isinstance(data, dict) else {}
 
     # --- пользователи ------------------------------------------------------------------------
     async def user_login(self, email: str, password: str) -> UserLogin:
