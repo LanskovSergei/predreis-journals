@@ -12,6 +12,10 @@ import type { AnyRecord, Kind, MedicalRecord, RecordAction, TechnicalRecord } fr
 import { formatDate, formatDateTime, phaseLabels, resultLabels, sourceLabels, statusLabels } from '../../../shared/utils/labels'
 import { getDriverName, getOrgName, getVehicleLabel } from '../utils/recordLabels'
 import { isSigning, PAGE_SIZE } from '../hooks/useRecordsQuery'
+import { OdometerEditCell, TimeEditCell } from './InlineEditCell'
+
+/** Править из списка можно то же, что и в форме: запись, у которой есть действие «edit». */
+const canQuickEdit = (r: AnyRecord) => (r.actions ?? []).includes('edit')
 
 interface Props {
   kind: Kind
@@ -29,6 +33,8 @@ interface Props {
   onPageChange: (page: number) => void
   onSelectionChange: (keys: string[]) => void
   onRunAction: (action: RecordAction, record: AnyRecord) => void
+  /** Быстрая правка из списка (время, одометр); без неё ячейки только для чтения. */
+  onQuickEdit?: (record: AnyRecord, patch: Record<string, unknown>) => Promise<void>
 }
 
 export function RecordsTable({
@@ -47,6 +53,7 @@ export function RecordsTable({
   onPageChange,
   onSelectionChange,
   onRunAction,
+  onQuickEdit,
 }: Props) {
   const statusCell = (r: AnyRecord) => (
     <Space size={4} wrap>
@@ -125,7 +132,21 @@ export function RecordsTable({
       }))
 
   const columns: TableColumnsType<AnyRecord> = [
-    { title: 'Дата и время', dataIndex: 'performed_at', width: 140, render: (v: string) => formatDateTime(v) },
+    {
+      title: 'Дата и время',
+      dataIndex: 'performed_at',
+      width: 150,
+      render: (v: string, r: AnyRecord) =>
+        onQuickEdit ? (
+          <TimeEditCell
+            performedAt={v}
+            editable={canQuickEdit(r)}
+            onSave={(iso) => onQuickEdit(r, { performed_at: iso })}
+          />
+        ) : (
+          formatDateTime(v)
+        ),
+    },
     ...(kind === 'medical'
       ? [
           { title: 'Водитель', key: 'driver', render: (_: unknown, r: AnyRecord) => getDriverName(r) },
@@ -133,7 +154,21 @@ export function RecordsTable({
         ]
       : [
           { title: 'Транспортное средство', key: 'vehicle', render: (_: unknown, r: AnyRecord) => getVehicleLabel(r) },
-          { title: 'Одометр', key: 'odometer', width: 110, render: (_: unknown, r: AnyRecord) => (r as TechnicalRecord).odometer?.toLocaleString('ru-RU') ?? '—' },
+          {
+            title: 'Одометр',
+            key: 'odometer',
+            width: 120,
+            render: (_: unknown, r: AnyRecord) =>
+              onQuickEdit ? (
+                <OdometerEditCell
+                  odometer={(r as TechnicalRecord).odometer}
+                  editable={canQuickEdit(r)}
+                  onSave={(km) => onQuickEdit(r, { odometer: km })}
+                />
+              ) : (
+                ((r as TechnicalRecord).odometer?.toLocaleString('ru-RU') ?? '—')
+              ),
+          },
         ]),
     ...(isClient ? [] : [{ title: 'Организация', key: 'org', render: (_: unknown, r: AnyRecord) => getOrgName(r) }]),
     {

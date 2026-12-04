@@ -55,9 +55,11 @@ export function RecordFormDrawer({ kind, open, record, onClose, onSaved }: Props
         ...randomVitals(),
         alcohol_permille: 0,
         harmful_factors: 'absent',
+        // По умолчанию «допущен»: так в подавляющем большинстве осмотров (правки 04.12.2026).
+        result: 'admitted',
       })
     } else {
-      form.setFieldsValue({ performed_at: nowForPicker(), period_time: nowForPicker() })
+      form.setFieldsValue({ performed_at: nowForPicker(), period_time: nowForPicker(), result: 'admitted' })
     }
   }, [open, record, kind, form])
 

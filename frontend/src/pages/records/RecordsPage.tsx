@@ -13,6 +13,8 @@ import { RecordsTable } from './components/RecordsTable'
 import { useRecordsQuery } from './hooks/useRecordsQuery'
 import { useRecordActions } from './hooks/useRecordActions'
 import type { RecordsFilters } from './types'
+import { JournalsService } from '../../core/api/journals.service'
+import { ApiErrorUtils } from '../../shared/utils/error.utils'
 
 const TEXT = {
   medical: {
@@ -97,6 +99,18 @@ export function RecordsPage({ kind }: { kind: Kind }) {
   const signable = selectedWith('sign')
   const deletable = selectedWith('delete')
   const documentIds = selected.filter((id) => documentById.current.get(id))
+  // Быстрая правка времени и одометра прямо из списка (правки 04.12.2026).
+  const quickEdit = async (record: AnyRecord, patch: Record<string, unknown>) => {
+    try {
+      await JournalsService.updateRecord(kind, record.id, patch)
+      message.success('Сохранено')
+      void load(true)
+    } catch (err) {
+      message.error(ApiErrorUtils.getMessage(err, 'Не удалось сохранить'))
+      throw err
+    }
+  }
+
   const { busy, sign, removeSelected, download, downloadDocuments, runAction } = useRecordActions(
     kind,
     load,
@@ -218,6 +232,7 @@ export function RecordsPage({ kind }: { kind: Kind }) {
           onPageChange={setPage}
           onSelectionChange={setSelected}
           onRunAction={runAction}
+          onQuickEdit={quickEdit}
         />
       </Card>
 
