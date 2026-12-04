@@ -19,7 +19,6 @@ from app.core.storage import Storage, get_storage
 from app.core.timeutils import business_tz, local_date
 from app.domain.contracts import CONTRACT_EXCLUDES_MESSAGE, journal_allowed
 from app.domain.enums import (
-    Gender,
     HarmfulFactors,
     InspectionPhase,
     InspectionResult,
@@ -147,6 +146,9 @@ class IntegrationService:
             driver = await self._by_predreis_id(Driver, ev.driver_id)
             if driver is not None:
                 return driver
+        if not ev.driver_full_name or ev.driver_birth_date is None:
+            # Без идентификатора искать можно только по ФИО и дате рождения.
+            raise ConflictError("Не синхронизирован водитель события", code="dependency_missing")
         found = (
             (
                 await self.session.execute(
@@ -188,11 +190,15 @@ class IntegrationService:
         raise ConflictError("ТС события нельзя определить однозначно", code="ambiguous_vehicle")
 
     @staticmethod
-    def _epl_snapshot(ev: EplRecordEvent, driver_gender: Gender | None = None) -> dict[str, Any]:
-        """Снимок реквизитов строится из события (данные на момент осмотра), а не из реплики."""
-        # Платформа часто не знает пол водителя; тогда берём его из картотеки журналов,
-        # где менеджер мог его дополнить.
-        gender = ev.driver_gender or driver_gender
+    def _epl_snapshot(ev: EplRecordEvent, driver: Driver) -> dict[str, Any]:
+        """Снимок реквизитов строится из события (данные на момент осмотра), а не из реплики.
+
+        Чего нет в событии, берём из карточки водителя в журналах: пол платформа часто
+        не знает, а ФИО, дату рождения и права водитель мог стереть в Предрейсе уже после
+        рейса. Запись об осмотре от этого пропадать не должна.
+        """
+        gender = ev.driver_gender or driver.gender
+        birth_date = ev.driver_birth_date or driver.birth_date
         snap: dict[str, Any] = {
             "organization": {
                 "inn": ev.org_inn,
@@ -203,10 +209,10 @@ class IntegrationService:
                 "legal_address": ev.org_address,
             },
             "driver": {
-                "full_name": ev.driver_full_name,
-                "birth_date": ev.driver_birth_date.isoformat(),
+                "full_name": ev.driver_full_name or driver.full_name,
+                "birth_date": birth_date.isoformat() if birth_date else None,
                 "gender": gender.value if gender else None,
-                "license": ev.license_text,
+                "license": ev.license_text or driver.license_number,
             },
             "specialist": {"full_name": ev.specialist_full_name},
         }
@@ -257,7 +263,7 @@ class IntegrationService:
             "organization_id": org.id,
             "specialist_user_id": specialist.id,
             "performed_at": performed_at,
-            "snapshot": self._epl_snapshot(ev, driver_gender=driver.gender),
+            "snapshot": self._epl_snapshot(ev, driver),
             "note": (ev.notes or "").strip() or None,
             "epl_details": details,
         }

@@ -47,7 +47,10 @@ def test_required_fields_by_title(event_type: str, field: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "field", ["org_inn", "driver_birth_date", "specialist_user_id", "gis_uid", "exam_datetime"]
+    # driver_birth_date не обязательна: если водитель стёр данные в Предрейсе, она берётся
+    # из карточки журналов (test_driver_data_cleared.py).
+    "field",
+    ["org_inn", "specialist_user_id", "gis_uid", "exam_datetime"],
 )
 def test_common_required_fields(field: str) -> None:
     """Общая часть события обязательна; specialist_user_id не может быть пустым."""

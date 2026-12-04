@@ -210,10 +210,13 @@ class EplRecordEvent(BaseModel):
     org_short_name: str | None = None
     org_address: str | None = None
 
-    driver_last_name: str
-    driver_first_name: str
+    # ФИО и дата рождения могут не прийти, если карточку водителя в Предрейсе очистили
+    # (например, уволившийся водитель стёр свои данные). Тогда их берём из карточки журналов:
+    # осмотр состоялся, и запись о нём должна остаться.
+    driver_last_name: str | None = None
+    driver_first_name: str | None = None
     driver_middle_name: str | None = None
-    driver_birth_date: date
+    driver_birth_date: date | None = None
     driver_gender: Gender | None = None
     driver_license: str | None = None
     driver_license_series: str | None = None

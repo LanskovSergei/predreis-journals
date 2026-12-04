@@ -133,6 +133,9 @@ async def _our_org_id(session: AsyncSession, predreis_org_id: uuid.UUID) -> uuid
     return org.id
 
 
+DRIVER_KEEP_FILLED = ("full_name", "birth_date", "license_number")
+
+
 async def upsert_driver(session: AsyncSession, p: DriverPayload) -> None:
     """Водитель из Предрейса: по id Предрейса, иначе объединение с ручным по ФИО и дате."""
     predreis_id, values = _platform_values(p)
@@ -163,6 +166,11 @@ async def upsert_driver(session: AsyncSession, p: DriverPayload) -> None:
     if row is None:
         session.add(_new(Driver, predreis_id, values))
         return
+    # Пустое значение из Предрейса не затирает заполненное: уволившийся водитель может
+    # стереть свои данные, а журналам они нужны для записей о его прошлых осмотрах.
+    for key in DRIVER_KEEP_FILLED:
+        if values.get(key) in (None, "") and getattr(row, key, None):
+            values.pop(key, None)
     _apply(row, values)
 
 
