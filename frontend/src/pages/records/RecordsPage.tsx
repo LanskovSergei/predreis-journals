@@ -144,13 +144,15 @@ export function RecordsPage({ kind }: { kind: Kind }) {
     }
     // Сервер делает выгрузку только по одной организации: без неё
     // ответит отказом, а человек увидит невнятную ошибку.
+    // Клиенту и диспетчеру организацию не выбирать: сервер сам берёт их
+    // собственную, а фильтра по организации у них и нет.
     const orgId = filters.organizationId?.trim()
-    if (!orgId) {
+    if (!orgId && !isClient) {
       message.info('Выберите организацию: выгрузка формируется по одной организации')
       return
     }
     void download({
-      organization_id: orgId,
+      ...(orgId ? { organization_id: orgId } : {}),
       date_from: from.format('YYYY-MM-DD'),
       date_to: to.format('YYYY-MM-DD'),
     })
@@ -205,11 +207,11 @@ export function RecordsPage({ kind }: { kind: Kind }) {
                 .filter((r) => selected.includes(r.id) && r.organization_id)
                 .map((r) => r.organization_id as string),
             )][0]
-          if (!orgId) {
+          if (!orgId && !isClient) {
             message.info('Выберите организацию: выгрузка формируется по одной организации')
             return
           }
-          void download({ organization_id: orgId, record_ids: selected })
+          void download({ ...(orgId ? { organization_id: orgId } : {}), record_ids: selected })
         }}
         onDownloadDocuments={() => void downloadDocuments(documentIds)}
         onDelete={() => removeSelected(deletable, selected.length)}
