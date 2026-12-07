@@ -170,47 +170,52 @@ export function RecordsTable({
               ),
           },
         ]),
-    ...(isClient ? [] : [{ title: 'Организация', key: 'org', render: (_: unknown, r: AnyRecord) => getOrgName(r) }]),
+    { title: 'Организация', key: 'org', render: (_: unknown, r: AnyRecord) => getOrgName(r) },
     {
       title: kind === 'medical' ? 'Заключение' : 'Результат',
       dataIndex: 'result',
       width: 120,
       render: (v: AnyRecord['result']) => <Tag color={v === 'admitted' ? 'success' : 'error'}>{resultLabels[v]}</Tag>,
     },
-    { title: 'Статус', key: 'status', render: (_: unknown, r: AnyRecord) => statusCell(r) },
-    { title: 'Подпись', key: 'signature', width: 120, render: (_: unknown, r: AnyRecord) => signatureCell(r) },
-    {
-      title: '',
-      key: 'actions',
-      width: 220,
-      align: 'right',
-      render: (_: unknown, r: AnyRecord) => (
-        <Space size={4}>
-          {r.actions?.includes('sign') && (
-            <Button size="small" type="primary" ghost onClick={() => onRunAction('sign', r)} disabled={busy}>
-              Подписать
-            </Button>
-          )}
-          {r.document_available && (
-            <Tooltip title="Электронный документ записи: ZIP с XML, PDF, SIG и TSP">
-              <Button
-                size="small"
-                icon={<FileZipOutlined />}
-                onClick={() => onRunAction('download', r)}
-                disabled={busy}
-              >
-                Документ
-              </Button>
-            </Tooltip>
-          )}
-          {(actionItems(r) ?? []).length > 0 && (
-            <Dropdown menu={{ items: actionItems(r) }} trigger={['click']} placement="bottomRight">
-              <Button size="small" type="text" icon={<MoreOutlined />} aria-label="Действия с записью" />
-            </Dropdown>
-          )}
-        </Space>
-      ),
-    },
+    // Клиенту - только сами осмотры: статусы, подписи, документы и действия служебные (правки 04.12.2026).
+    ...(isClient
+      ? []
+      : [
+        { title: 'Статус', key: 'status', render: (_: unknown, r: AnyRecord) => statusCell(r) },
+        { title: 'Подпись', key: 'signature', width: 120, render: (_: unknown, r: AnyRecord) => signatureCell(r) },
+        {
+          title: '',
+          key: 'actions',
+          width: 220,
+          align: 'right' as const,
+          render: (_: unknown, r: AnyRecord) => (
+            <Space size={4}>
+              {r.actions?.includes('sign') && (
+                <Button size="small" type="primary" ghost onClick={() => onRunAction('sign', r)} disabled={busy}>
+                  Подписать
+                </Button>
+              )}
+              {r.document_available && (
+                <Tooltip title="Электронный документ записи: ZIP с XML, PDF, SIG и TSP">
+                  <Button
+                    size="small"
+                    icon={<FileZipOutlined />}
+                    onClick={() => onRunAction('download', r)}
+                    disabled={busy}
+                  >
+                    Документ
+                  </Button>
+                </Tooltip>
+              )}
+              {(actionItems(r) ?? []).length > 0 && (
+                <Dropdown menu={{ items: actionItems(r) }} trigger={['click']} placement="bottomRight">
+                  <Button size="small" type="text" icon={<MoreOutlined />} aria-label="Действия с записью" />
+                </Dropdown>
+              )}
+            </Space>
+          ),
+        },
+        ]),
   ]
 
   return (
@@ -221,7 +226,8 @@ export function RecordsTable({
       columns={columns}
       dataSource={data}
       scroll={{ x: 960 }}
-      rowClassName={(r) => (r.has_note ? 'row-with-note' : '')}
+      // Подсветка замечаний - подсказка менеджерам, клиенту её не показываем.
+      rowClassName={(r) => (!isClient && r.has_note ? 'row-with-note' : '')}
       rowSelection={
         canSign || canDelete || canExport
           ? { selectedRowKeys: selected, onChange: (keys) => onSelectionChange(keys as string[]), preserveSelectedRowKeys: true }
