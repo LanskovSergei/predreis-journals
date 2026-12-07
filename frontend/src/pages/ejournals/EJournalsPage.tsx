@@ -144,6 +144,8 @@ export function EJournalsPage() {
   const columns = useMemo(
     () => [
       { title: 'Журнал', key: 'kind', width: 130, render: (_: unknown, j: EJournal) => KIND_LABEL[j.kind] },
+      // Журнал всегда по одной организации; прочерк - если имя не пришло (правки 07.12.2026).
+      { title: 'Организация', key: 'org', render: (_: unknown, j: EJournal) => j.organization_name || '—' },
       {
         title: 'Период',
         key: 'period',

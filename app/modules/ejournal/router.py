@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 
 from fastapi import APIRouter, Depends, Response, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
@@ -13,6 +14,8 @@ from app.core.security import Principal, get_principal
 from app.core.storage import get_storage
 from app.domain.enums import EJournalStatus, JournalKind
 from app.integrations.predreis.client import SignGateway, UserNotifier, get_sign_gateway
+from app.models.catalog import Organization
+from app.models.documents import EJournal
 from app.modules.ejournal.schemas import EJournalCreate, EJournalOut, RejectIn
 from app.modules.ejournal.service import EJournalService
 
@@ -29,6 +32,30 @@ def _service(session: AsyncSession, gateway: SignGateway) -> EJournalService:
     return EJournalService(session, gateway, notifier=notifier)
 
 
+async def _out_many(session: AsyncSession, journals: list[EJournal]) -> list[EJournalOut]:
+    """Журналы для ответа с наименованием организации (одним запросом на весь список)."""
+    org_ids = {j.organization_id for j in journals}
+    names: dict[uuid.UUID, str] = {}
+    if org_ids:
+        rows = await session.execute(
+            select(Organization.id, Organization.short_name, Organization.name).where(
+                Organization.id.in_(org_ids)
+            )
+        )
+        names = {oid: short or full for oid, short, full in rows.all()}
+    return [
+        EJournalOut.model_validate(j).model_copy(
+            update={"organization_name": names.get(j.organization_id)}
+        )
+        for j in journals
+    ]
+
+
+async def _out(session: AsyncSession, journal: EJournal) -> EJournalOut:
+    """Один журнал для ответа с наименованием организации."""
+    return (await _out_many(session, [journal]))[0]
+
+
 @router.get("", response_model=list[EJournalOut], summary="Список электронных журналов")
 async def list_journals(
     status_filter: EJournalStatus | None = None,
@@ -39,7 +66,7 @@ async def list_journals(
 ) -> list[EJournalOut]:
     """Журналы по статусу и виду (СА — «ожидающие подписи»)."""
     rows = await _service(session, gateway).list_journals(principal, status_filter, kind)
-    return [EJournalOut.model_validate(r) for r in rows]
+    return await _out_many(session, list(rows))
 
 
 @router.post(
@@ -52,7 +79,7 @@ async def create_journal(
     gateway: SignGateway = Depends(get_sign_gateway),
 ) -> EJournalOut:
     """Создаёт черновик журнала по организации и периоду."""
-    return EJournalOut.model_validate(await _service(session, gateway).create(principal, body))
+    return await _out(session, await _service(session, gateway).create(principal, body))
 
 
 @router.get("/{journal_id}", response_model=EJournalOut, summary="Электронный журнал")
@@ -63,7 +90,7 @@ async def get_journal(
     gateway: SignGateway = Depends(get_sign_gateway),
 ) -> EJournalOut:
     """Возвращает журнал."""
-    return EJournalOut.model_validate(await _service(session, gateway).get(principal, journal_id))
+    return await _out(session, await _service(session, gateway).get(principal, journal_id))
 
 
 @router.delete("/{journal_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Отмена черновика")
@@ -86,9 +113,7 @@ async def submit_journal(
     gateway: SignGateway = Depends(get_sign_gateway),
 ) -> EJournalOut:
     """Резервирует записи и отправляет журнал в ЛК СА."""
-    return EJournalOut.model_validate(
-        await _service(session, gateway).submit(principal, journal_id)
-    )
+    return await _out(session, await _service(session, gateway).submit(principal, journal_id))
 
 
 @router.post(
@@ -103,7 +128,7 @@ async def sign_journal(
     gateway: SignGateway = Depends(get_sign_gateway),
 ) -> EJournalOut:
     """Ставит журнал в очередь подписи организации; статус «signing», затем «signed»."""
-    return EJournalOut.model_validate(await _service(session, gateway).sign(principal, journal_id))
+    return await _out(session, await _service(session, gateway).sign(principal, journal_id))
 
 
 @router.post("/{journal_id}/reject", response_model=EJournalOut, summary="Отклонить (СА)")
@@ -115,9 +140,8 @@ async def reject_journal(
     gateway: SignGateway = Depends(get_sign_gateway),
 ) -> EJournalOut:
     """Отклоняет журнал, контейнер расформировывается."""
-    return EJournalOut.model_validate(
-        await _service(session, gateway).reject(principal, journal_id, body.reason)
-    )
+    journal = await _service(session, gateway).reject(principal, journal_id, body.reason)
+    return await _out(session, journal)
 
 
 @router.get("/{journal_id}/preview", summary="Человекочитаемая версия журнала (PDF)")

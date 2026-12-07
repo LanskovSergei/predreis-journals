@@ -155,6 +155,8 @@ export interface EJournal {
   id: string
   kind: Kind
   organization_id: string
+  /** Краткое наименование организации журнала. */
+  organization_name?: string | null
   period_from: string
   period_to: string
   status: EJournalStatus

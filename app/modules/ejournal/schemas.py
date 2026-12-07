@@ -32,6 +32,8 @@ class EJournalOut(BaseModel):
     id: uuid.UUID
     kind: JournalKind
     organization_id: uuid.UUID
+    # Краткое наименование организации журнала (для столбца в списке, правки 07.12.2026).
+    organization_name: str | None = None
     period_from: date
     period_to: date
     status: EJournalStatus

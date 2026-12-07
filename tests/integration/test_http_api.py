@@ -94,6 +94,9 @@ async def test_full_scenario_over_http(stack: Stack) -> None:
     ).status_code == 403
     draft = (await c.post("/api/v1/ejournals", json=payload, headers=stack.auth("manager"))).json()
     assert draft["status"] == "draft" and draft["record_count"] == 1
+    assert draft["organization_name"] == "Тест-Логистик"
+    listed = (await c.get("/api/v1/ejournals", headers=stack.auth("manager"))).json()
+    assert [j["organization_name"] for j in listed] == ["Тест-Логистик"]
     submitted = await c.post(
         f"/api/v1/ejournals/{draft['id']}/submit", headers=stack.auth("manager")
     )

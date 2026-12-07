@@ -4044,6 +4044,17 @@
             "format": "uuid",
             "title": "Organization Id"
           },
+          "organization_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Name"
+          },
           "period_from": {
             "type": "string",
             "format": "date",
