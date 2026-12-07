@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { App, Button, Card, Space } from 'antd'
 import { FilePdfOutlined, PlusOutlined } from '@ant-design/icons'
 import { useSearchParams } from 'react-router-dom'
@@ -10,7 +10,7 @@ import { RecordFormDrawer } from './components/RecordFormDrawer'
 import { RecordsFilterBar } from './components/RecordsFilterBar'
 import { RecordsBatchActions } from './components/RecordsBatchActions'
 import { RecordsTable } from './components/RecordsTable'
-import { useRecordsQuery } from './hooks/useRecordsQuery'
+import { PAGE_SIZE, useRecordsQuery } from './hooks/useRecordsQuery'
 import { useRecordActions } from './hooks/useRecordActions'
 import type { RecordsFilters } from './types'
 import { JournalsService } from '../../core/api/journals.service'
@@ -79,12 +79,26 @@ export function RecordsPage({ kind }: { kind: Kind }) {
 
   const filters = useMemo(() => filtersFromParams(params), [params])
   const [searchText, setSearchText] = useState(params.get('q') ?? '')
-  const [page, setPage] = useState(1)
+  // Страница - в адресе, как и фильтры: после обновления браузера менеджер остаётся на той же
+  // странице списка (правки 07.12.2026).
+  const page = Math.max(1, Number(params.get('page')) || 1)
+  const setPage = (next: number) => {
+    const updated = new URLSearchParams(params)
+    if (next > 1) updated.set('page', String(next))
+    else updated.delete('page')
+    setParams(updated, { replace: true })
+  }
   const [selected, setSelected] = useState<string[]>([])
   const [formOpen, setFormOpen] = useState(params.get('create') === '1')
   const [editing, setEditing] = useState<AnyRecord | null>(null)
 
   const { data, loading, load, replaceItem, setTrackedSigning } = useRecordsQuery(kind, filters, page, text.searchParam)
+
+  // Страница из адреса могла опустеть (записи удалили или подписали в журнал) - переходим на последнюю.
+  const lastPage = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE))
+  useEffect(() => {
+    if (data && data.items.length === 0 && page > lastPage) setPage(lastPage)
+  }, [data, page, lastPage])
 
   // Действия по записям, которые уже показывались: отметка может охватывать несколько страниц.
   // Кнопки над таблицей считают только те отмеченные записи, с которыми действие возможно.
@@ -122,8 +136,9 @@ export function RecordsPage({ kind }: { kind: Kind }) {
   )
 
   const setFilter = (patch: Partial<RecordsFilters>) => {
-    setParams(writeFilterParams(params, { ...filters, ...patch }), { replace: true })
-    setPage(1)
+    const next = writeFilterParams(params, { ...filters, ...patch })
+    next.delete('page') // новый фильтр - с первой страницы
+    setParams(next, { replace: true })
     setSelected([])
   }
 
