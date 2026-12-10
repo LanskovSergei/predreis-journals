@@ -154,11 +154,17 @@ class _DriverFields(BaseModel):
     @field_validator("snils")
     @classmethod
     def _snils(cls, value: str | None) -> str | None:
-        """СНИЛС с верным контрольным числом."""
+        """СНИЛС с верным контрольным числом; пустое значение допустимо."""
         value = _clean(value)
         if value is not None and not validate_snils(value):
             raise ValueError("Неверный СНИЛС: не сходится контрольное число")
         return value
+
+    @field_validator("license_number")
+    @classmethod
+    def _license_number(cls, value: str | None) -> str | None:
+        """Пустой номер ВУ — отсутствие значения (формат не регламентирован)."""
+        return _clean(value)
 
 
 class DriverCreate(_DriverFields):

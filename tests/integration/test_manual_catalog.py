@@ -134,6 +134,23 @@ async def test_drivers_and_vehicles_can_be_added_to_any_organization(stack: Stac
         ]
     }
     assert (await c.post("/api/v1/catalog/drivers", json=bad_snils, headers=h)).status_code == 422
+    empty_docs = await c.post(
+        "/api/v1/catalog/drivers",
+        json={
+            "drivers": [
+                {
+                    "organization_id": manual["id"],
+                    "full_name": "Безреквизитов Иван Петрович",
+                    "snils": "",
+                    "license_number": "  ",
+                }
+            ]
+        },
+        headers=h,
+    )
+    assert empty_docs.status_code == 201, empty_docs.text
+    assert empty_docs.json()[0]["snils"] is None
+    assert empty_docs.json()[0]["license_number"] is None
     dup_driver = {
         "drivers": [
             {

@@ -33,6 +33,40 @@ function asDayjs(value: string | null | undefined): Dayjs | undefined {
   return value ? dayjs(value) : undefined
 }
 
+/** СНИЛС: 11 цифр и контрольное число (как на бэкенде). Пустое значение не проверяем. */
+function validateSnils(value: string): boolean {
+  const digits = value.replace(/\D/g, '')
+  if (digits.length !== 11) return false
+  let total = 0
+  for (let i = 0; i < 9; i += 1) {
+    total += Number(digits[i]) * (9 - i)
+  }
+  let control = total
+  if (total >= 100) {
+    control = total === 100 || total === 101 ? 0 : total % 101
+    if (control === 100) control = 0
+  }
+  return control === Number(digits.slice(9))
+}
+
+const snilsRules = [
+  {
+    validator: async (_: unknown, value: string | undefined) => {
+      const raw = (value ?? '').trim()
+      if (!raw) return
+      if (!validateSnils(raw)) {
+        throw new Error('Неверный СНИЛС: не сходится контрольное число')
+      }
+    },
+  },
+]
+
+function blankToNull(value: unknown): unknown {
+  if (typeof value !== 'string') return value ?? null
+  const trimmed = value.trim()
+  return trimmed || null
+}
+
 function normalize(kind: 'drivers' | 'vehicles', raw: Record<string, unknown>): Record<string, unknown> {
   const keys =
     kind === 'drivers'
@@ -41,6 +75,10 @@ function normalize(kind: 'drivers' | 'vehicles', raw: Record<string, unknown>): 
   const out = { ...raw }
   for (const key of keys) {
     out[key] = isoDate(out[key])
+  }
+  if (kind === 'drivers') {
+    out.snils = blankToNull(out.snils)
+    out.license_number = blankToNull(out.license_number)
   }
   return out
 }
@@ -136,8 +174,9 @@ export function PersonVehicleFormModal({
       </Form.Item>
     )
 
-  // По ТЗ при добавлении все поля обязательны (кроме диагностической карты). При правке
-  // не требуем: у карточек с платформы и старых карточек части данных может не быть.
+  // При добавлении обязательны ФИО, пол, дата рождения и сроки ВУ. СНИЛС и номер ВУ —
+  // нет; если СНИЛС указан, проверяем контрольное число. При правке не требуем даты:
+  // у карточек с платформы и старых карточек части данных может не быть.
   const required = (message: string) => (isEdit ? [] : [{ required: true, message }])
 
   const driverFields = (prefix?: (string | number)[], lockPlatform?: boolean) => (
@@ -172,14 +211,13 @@ export function PersonVehicleFormModal({
       <Form.Item
         name={prefix ? [...prefix, 'snils'] : 'snils'}
         label="СНИЛС"
-        rules={required('Укажите СНИЛС')}
+        rules={snilsRules}
       >
         <Input />
       </Form.Item>
       <Form.Item
         name={prefix ? [...prefix, 'license_number'] : 'license_number'}
         label="Номер ВУ"
-        rules={required('Укажите номер ВУ')}
       >
         <Input disabled={lockPlatform} />
       </Form.Item>
