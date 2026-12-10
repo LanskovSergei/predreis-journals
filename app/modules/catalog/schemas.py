@@ -9,7 +9,7 @@ from typing import Any
 from pydantic import BaseModel, Field, field_validator
 
 from app.domain.enums import CatalogOrigin, ContractType, Gender, WorkFormat
-from app.domain.validators import normalize_plate, validate_inn, validate_snils
+from app.domain.validators import normalize_plate, validate_inn
 
 
 class OrganizationOut(BaseModel):
@@ -145,7 +145,9 @@ class _DriverFields(BaseModel):
 
     gender: Gender | None = None
     birth_date: date | None = None
-    snils: str | None = Field(default=None, description="СНИЛС, проверяется контрольное число")
+    snils: str | None = Field(
+        default=None, max_length=32, description="СНИЛС; контрольное число не проверяется"
+    )
     license_number: str | None = Field(default=None, max_length=32)
     license_issued_at: date | None = None
     license_valid_until: date | None = None
@@ -154,11 +156,13 @@ class _DriverFields(BaseModel):
     @field_validator("snils")
     @classmethod
     def _snils(cls, value: str | None) -> str | None:
-        """СНИЛС с верным контрольным числом; пустое значение допустимо."""
-        value = _clean(value)
-        if value is not None and not validate_snils(value):
-            raise ValueError("Неверный СНИЛС: не сходится контрольное число")
-        return value
+        """СНИЛС как введён; пустое значение - отсутствие СНИЛС.
+
+        Контрольное число не проверяем: менеджеры переносят данные из бумажных журналов,
+        и ошибка в старой записи не должна останавливать перенос (решение 10.12.2026).
+        В форме неверное число подсвечивается предупреждением.
+        """
+        return _clean(value)
 
     @field_validator("license_number")
     @classmethod

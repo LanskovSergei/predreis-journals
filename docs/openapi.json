@@ -3670,14 +3670,15 @@
           "snils": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 32
               },
               {
                 "type": "null"
               }
             ],
             "title": "Snils",
-            "description": "СНИЛС, проверяется контрольное число"
+            "description": "СНИЛС; контрольное число не проверяется"
           },
           "license_number": {
             "anyOf": [
@@ -3894,14 +3895,15 @@
           "snils": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 32
               },
               {
                 "type": "null"
               }
             ],
             "title": "Snils",
-            "description": "СНИЛС, проверяется контрольное число"
+            "description": "СНИЛС; контрольное число не проверяется"
           },
           "license_number": {
             "anyOf": [
