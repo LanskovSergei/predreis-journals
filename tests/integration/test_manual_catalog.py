@@ -133,7 +133,9 @@ async def test_drivers_and_vehicles_can_be_added_to_any_organization(stack: Stac
             }
         ]
     }
-    assert (await c.post("/api/v1/catalog/drivers", json=bad_snils, headers=h)).status_code == 422
+    # СНИЛС с неверным контрольным числом принимается: перенос данных из бумажных журналов.
+    accepted = await c.post("/api/v1/catalog/drivers", json=bad_snils, headers=h)
+    assert accepted.status_code == 201, accepted.text
     empty_docs = await c.post(
         "/api/v1/catalog/drivers",
         json={

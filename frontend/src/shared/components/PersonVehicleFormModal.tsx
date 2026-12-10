@@ -49,13 +49,16 @@ function validateSnils(value: string): boolean {
   return control === Number(digits.slice(9))
 }
 
+// Неверное контрольное число - только предупреждение: при переносе из бумажных журналов
+// сохранить карточку важнее (решение 10.12.2026).
 const snilsRules = [
   {
+    warningOnly: true,
     validator: async (_: unknown, value: string | undefined) => {
       const raw = (value ?? '').trim()
       if (!raw) return
       if (!validateSnils(raw)) {
-        throw new Error('Неверный СНИЛС: не сходится контрольное число')
+        throw new Error('Проверьте СНИЛС: не сходится контрольное число')
       }
     },
   },
@@ -174,9 +177,9 @@ export function PersonVehicleFormModal({
       </Form.Item>
     )
 
-  // При добавлении обязательны ФИО, пол, дата рождения и сроки ВУ. СНИЛС и номер ВУ —
-  // нет; если СНИЛС указан, проверяем контрольное число. При правке не требуем даты:
-  // у карточек с платформы и старых карточек части данных может не быть.
+  // При добавлении обязательны ФИО, пол и дата рождения. СНИЛС и данные ВУ (номер, даты) -
+  // нет: менеджеры переносят водителей из бумажных журналов (решение 10.12.2026). При правке
+  // не требуем ничего из этого: у карточек с платформы части данных может не быть.
   const required = (message: string) => (isEdit ? [] : [{ required: true, message }])
 
   const driverFields = (prefix?: (string | number)[], lockPlatform?: boolean) => (
@@ -224,14 +227,12 @@ export function PersonVehicleFormModal({
       <Form.Item
         name={prefix ? [...prefix, 'license_issued_at'] : 'license_issued_at'}
         label="Дата выдачи ВУ"
-        rules={required('Укажите дату выдачи ВУ')}
       >
         <DatePicker format="DD.MM.YYYY" style={{ width: '100%' }} />
       </Form.Item>
       <Form.Item
         name={prefix ? [...prefix, 'license_valid_until'] : 'license_valid_until'}
         label="Срок действия ВУ"
-        rules={required('Укажите срок действия ВУ')}
       >
         <DatePicker format="DD.MM.YYYY" style={{ width: '100%' }} />
       </Form.Item>
