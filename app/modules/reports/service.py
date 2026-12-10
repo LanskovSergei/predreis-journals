@@ -97,6 +97,7 @@ async def render_single_record_pdf(
     customer = {
         "name": org.get("short_name") or org.get("name", ""),
         "inn": org.get("inn", ""),
+        "ogrn": org.get("ogrn"),
         "address": org.get("legal_address"),
     }
     if kind is JournalKind.MEDICAL:
@@ -293,6 +294,7 @@ class ReportService:
             customer={
                 "name": org.short_name or org.name,
                 "inn": org.inn,
+                "ogrn": org.ogrn,
                 "address": org.legal_address,
             },
             records=records,

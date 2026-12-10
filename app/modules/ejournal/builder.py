@@ -160,7 +160,12 @@ class ContainerBuilder:
     @staticmethod
     def _customer(org: Organization) -> dict[str, Any]:
         """Реквизиты заказчика для PDF."""
-        return {"name": org.short_name or org.name, "inn": org.inn, "address": org.legal_address}
+        return {
+            "name": org.short_name or org.name,
+            "inn": org.inn,
+            "ogrn": org.ogrn,
+            "address": org.legal_address,
+        }
 
     async def _organization(self, journal: EJournal) -> Organization:
         """Организация журнала."""

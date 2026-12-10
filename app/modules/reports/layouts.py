@@ -9,8 +9,9 @@ from app.core.config import Settings
 from app.domain.masking import MEDICAL_PRIVACY_NOTICE
 from app.modules.reports.pdf import HeaderCell, RegistrySpec
 
-# Узкие графы 12–13 с длинными заголовками; подпись шире. Сумма = 100.
-MEDICAL_WIDTHS: list[float] = [3, 6, 5, 11, 6.5, 4, 4.5, 4.5, 4, 5, 6.5, 12, 11, 17]
+# Дата/время чуть шире (чтобы «медицинского» не резалось), подпись — под длинный серийник.
+# Сумма = 100.
+MEDICAL_WIDTHS: list[float] = [3, 6.5, 6.2, 10.8, 6.5, 4, 4.5, 4.5, 4, 5, 6.5, 10.3, 9.7, 18.5]
 MEDICAL_ALIGNS = ["c", "c", "c", "l", "c", "c", "c", "c", "c", "c", "c", "c", "c", "l"]
 TECHNICAL_WIDTHS: list[float] = [4, 8, 7, 15, 11, 8, 10, 15, 22]
 TECHNICAL_ALIGNS = ["c", "c", "c", "l", "c", "c", "c", "l", "l"]
@@ -124,23 +125,37 @@ def technical_cells(row: Mapping[str, Any]) -> list[str]:
     ]
 
 
+def _dash(value: object) -> str:
+    """Пустое поле в шапке PDF — типографское тире, как у адреса ИП без адреса."""
+    if value is None:
+        return "—"
+    text = str(value).strip()
+    return text or "—"
+
+
 def _parties(
     customer: Mapping[str, Any], settings: Settings, *, with_license: bool
-) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
-    """Реквизиты заказчика и исполнителя."""
+) -> tuple[list[list[tuple[str, str]]], list[list[tuple[str, str]]]]:
+    """Реквизиты заказчика и исполнителя. ИНН и ОГРН — в одной строке."""
     left = [
-        ("Заказчик:", str(customer["name"])),
-        ("ИНН:", str(customer["inn"])),
-        ("Адрес:", str(customer.get("address") or "—")),
+        [("Заказчик:", _dash(customer.get("name")))],
+        [
+            ("ИНН:", _dash(customer.get("inn"))),
+            ("ОГРН (ОГРНИП):", _dash(customer.get("ogrn"))),
+        ],
+        [("Адрес:", _dash(customer.get("address")))],
     ]
     right = [
-        ("Исполнитель:", settings.executor_name),
-        ("ИНН:", settings.executor_inn),
-        ("Адрес:", settings.executor_address),
+        [("Исполнитель:", settings.executor_name)],
+        [
+            ("ИНН:", settings.executor_inn),
+            ("ОГРН:", settings.executor_ogrn),
+        ],
+        [("Адрес:", settings.executor_address)],
     ]
     if with_license:
-        right.append(("Лицензия", settings.executor_license))
-    right += [("Тел:", settings.executor_phone), ("Email:", settings.executor_email)]
+        right.append([("Лицензия", settings.executor_license)])
+    right += [[("Тел:", settings.executor_phone)], [("Email:", settings.executor_email)]]
     return left, right
 
 
@@ -160,7 +175,7 @@ def build_spec(
     redacted - показатели скрыты (N/A); только тогда под таблицей пояснение про 323-ФЗ.
     """
     left, right = _parties(customer, settings, with_license=medical)
-    full_title = f"{title} в период с {period[0]} по {period[1]}" if period else title
+    full_title = f"{title}\nв период с {period[0]} по {period[1]}" if period else title
     stamp_lines = (
         [
             f"Файл подписан электронной цифровой подписью {settings.executor_name}",
