@@ -119,7 +119,12 @@ async def test_registry_pdf_hides_medical_data_and_has_privacy_notice() -> None:
     rec = _medical()
     pdf = await render_registry_pdf(
         kind=JournalKind.MEDICAL,
-        customer={"name": "Тест", "inn": "7707083893", "address": "Москва"},
+        customer={
+            "name": "Тест",
+            "inn": "7707083893",
+            "ogrn": "1027700132195",
+            "address": "Москва",
+        },
         records=[rec],
         docs={rec.id: _doc(rec.id, JournalKind.MEDICAL)},
         period_from="01.10.2026",
@@ -138,6 +143,10 @@ async def test_registry_pdf_hides_medical_data_and_has_privacy_notice() -> None:
         "п. 18 Порядка",
         "Прошёл предрейсовый",
         "mg/L",
+        "ОГРН (ОГРНИП)",
+        "1027700132195",
+        "1165027050077",
+        "в период с 01.10.2026 по 31.10.2026",
     ):
         assert visible in text, visible
     for secret in ("137/84", "36,6", "жалоб-нет-секрет"):
@@ -241,6 +250,77 @@ def test_medical_header_matches_protocol_form() -> None:
     assert "(mg/L)" in ALCOHOL_TITLE  # латиницей, по просьбе заказчика 02.12.2026
 
 
+def test_report_title_and_ogrn_layout() -> None:
+    """Период — с новой строки; ИНН и ОГРН в одной строке; пустой ОГРН заказчика — тире."""
+    from app.core.config import Settings
+    from app.modules.reports.layouts import build_spec
+    from app.modules.reports.service import MEDICAL_TITLE, TECHNICAL_TITLE
+
+    settings = Settings()
+    medical = build_spec(
+        medical=True,
+        title=MEDICAL_TITLE,
+        rows=[],
+        customer={"name": "Тест", "inn": "7707083893", "ogrn": "1027700132195", "address": "x"},
+        settings=settings,
+        period=("01.11.2026", "30.11.2026"),
+    )
+    technical = build_spec(
+        medical=False,
+        title=TECHNICAL_TITLE,
+        rows=[],
+        customer={"name": "ИП Тест", "inn": "770000000000", "ogrn": None, "address": None},
+        settings=settings,
+        period=("01.11.2026", "30.11.2026"),
+    )
+    assert medical.title == f"{MEDICAL_TITLE}\nв период с 01.11.2026 по 30.11.2026"
+    assert technical.title == f"{TECHNICAL_TITLE}\nв период с 01.11.2026 по 30.11.2026"
+    assert medical.left[1] == [
+        ("ИНН:", "7707083893"),
+        ("ОГРН (ОГРНИП):", "1027700132195"),
+    ]
+    assert technical.left[1] == [("ИНН:", "770000000000"), ("ОГРН (ОГРНИП):", "—")]
+    assert medical.right[1] == [("ИНН:", "5027236147"), ("ОГРН:", "1165027050077")]
+    assert technical.right[1] == medical.right[1]
+
+
+def test_medical_header_keeps_long_words_intact() -> None:
+    """Шапка: «медицинского» целиком, без обрыва «медицинско / го»."""
+    from app.modules.reports.layouts import MEDICAL_HEADER, MEDICAL_WIDTHS
+    from app.modules.reports.pdf import (
+        FONT_BOLD,
+        HEAD_PT,
+        MARGIN_X,
+        PAD,
+        PAGE_W,
+        _wrap,
+        register_fonts,
+    )
+
+    register_fonts()
+    usable = PAGE_W - 2 * MARGIN_X
+    widths = [usable * p / sum(MEDICAL_WIDTHS) for p in MEDICAL_WIDTHS]
+    date_w = widths[1] - 2 * PAD
+    time_w = widths[2] - 2 * PAD
+    date_lines = _wrap(MEDICAL_HEADER[1].text, FONT_BOLD, HEAD_PT, date_w, hyphenate=True)
+    time_lines = _wrap(MEDICAL_HEADER[2].text, FONT_BOLD, HEAD_PT, time_w, hyphenate=True)
+    assert any("медицинского" in line for line in date_lines)
+    assert any("медицинского" in line for line in time_lines)
+    assert "го" not in date_lines and "го" not in time_lines
+
+
+def test_certificate_serial_fits_signature_column() -> None:
+    """Серийник сертификата в графе подписи медосмотра помещается в одну строку."""
+    from app.modules.reports.layouts import MEDICAL_WIDTHS
+    from app.modules.reports.pdf import FONT, MARGIN_X, PAD, PAGE_W, SIG_PT, _wrap, register_fonts
+
+    register_fonts()
+    usable = PAGE_W - 2 * MARGIN_X
+    inner = usable * MEDICAL_WIDTHS[-1] / sum(MEDICAL_WIDTHS) - 2 * PAD
+    serial = "01db4483c6fee797b74e07c9fb01a0674d"
+    assert _wrap(serial, FONT, SIG_PT, inner) == [serial]
+
+
 def test_texts_match_the_specification_verbatim() -> None:
     """Названия документов и реквизиты исполнителя совпадают с ТЗ дословно (стр. 19-21)."""
     from app.core.config import Settings
@@ -275,6 +355,7 @@ def test_texts_match_the_specification_verbatim() -> None:
     ]
     s = Settings()
     assert s.executor_name == "ООО «ПРЕДРЕЙС»" and s.executor_inn == "5027236147"
+    assert s.executor_ogrn == "1165027050077"
     assert s.executor_address == (
         "140032, Московская область, г. Люберцы, пгт. Малаховка, ул. Шоссейная, д. 40, "
         "этаж 1, пом.19,20"

@@ -18,6 +18,7 @@ def build_snapshot(
     snap: dict[str, Any] = {
         "organization": {
             "inn": organization.inn,
+            "ogrn": organization.ogrn,
             "name": organization.name,
             "short_name": organization.short_name,
             "legal_address": organization.legal_address,
