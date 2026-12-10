@@ -77,6 +77,7 @@ async def test_medic_adds_driver_and_mechanic_adds_vehicle_only_in_their_journal
 
     added = await c.post("/api/v1/catalog/drivers", json=driver, headers=stack.auth("medic"))
     assert added.status_code == 201, added.text
+    assert added.json()[0]["snils"] is None and added.json()[0]["license_number"] is None
     assert (
         await c.post("/api/v1/catalog/vehicles", json=vehicle, headers=stack.auth("mechanic"))
     ).status_code == 201
