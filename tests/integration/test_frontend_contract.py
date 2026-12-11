@@ -437,14 +437,14 @@ async def test_mass_signing_reports_each_record_and_signs_the_clean_ones(stack: 
 
 
 async def test_mass_signing_limit_and_duplicates(stack: Stack) -> None:
-    """За один запрос не более 50 записей; повторы одного идентификатора считаются один раз."""
+    """За один запрос не более 250 записей; повторы одного идентификатора считаются один раз."""
     c = stack.client
     too_many = await c.post(
         "/api/v1/medical/records/sign",
-        json={"record_ids": [str(uuid.uuid4()) for _ in range(51)]},
+        json={"record_ids": [str(uuid.uuid4()) for _ in range(251)]},
         headers=stack.auth("medic"),
     )
-    assert too_many.status_code == 400 and "50" in too_many.json()["error"]["message"]
+    assert too_many.status_code == 400 and "250" in too_many.json()["error"]["message"]
 
     created = await c.post(
         "/api/v1/medical/records", json=medical_body(stack.world), headers=stack.auth("medic")

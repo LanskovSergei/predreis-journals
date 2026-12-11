@@ -1,6 +1,9 @@
 import { Card, Space, Typography, Button } from 'antd'
 import { DeleteOutlined, FilePdfOutlined, FileZipOutlined } from '@ant-design/icons'
 
+/** Сколько записей можно подписать за раз; совпадает с mass_sign_max_batch на сервере. */
+const MAX_SIGN_BATCH = 250
+
 interface Props {
   selectedCount: number
   /** Сколько из отмеченных можно подписать (0 — кнопки нет). */
@@ -37,7 +40,7 @@ export function RecordsBatchActions({
       <Space wrap>
         <Typography.Text strong>Выбрано: {selectedCount}</Typography.Text>
         {signableCount > 0 && (
-          <Button type="primary" loading={busy} onClick={onSign} disabled={signableCount > 50}>
+          <Button type="primary" loading={busy} onClick={onSign} disabled={signableCount > MAX_SIGN_BATCH}>
             Подписать{signableCount < selectedCount ? ` (${signableCount})` : ''}
           </Button>
         )}
@@ -59,8 +62,8 @@ export function RecordsBatchActions({
         <Button type="text" onClick={onClearSelection}>
           Снять выбор
         </Button>
-        {signableCount > 50 && (
-          <Typography.Text type="warning">За раз можно подписать до 50 записей</Typography.Text>
+        {signableCount > MAX_SIGN_BATCH && (
+          <Typography.Text type="warning">За раз можно подписать до {MAX_SIGN_BATCH} записей</Typography.Text>
         )}
       </Space>
     </Card>
