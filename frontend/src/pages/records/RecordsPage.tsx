@@ -10,7 +10,6 @@ import { RecordFormDrawer } from './components/RecordFormDrawer'
 import { RecordsFilterBar } from './components/RecordsFilterBar'
 import { RecordsBatchActions } from './components/RecordsBatchActions'
 import { RecordsTable } from './components/RecordsTable'
-import { MAX_SIGN_BATCH } from './components/RecordsBatchActions'
 import { PAGE_SIZE, buildRecordsQuery, useRecordsQuery } from './hooks/useRecordsQuery'
 import { useRecordActions } from './hooks/useRecordActions'
 import type { RecordsFilters } from './types'
@@ -67,6 +66,8 @@ function writeFilterParams(params: URLSearchParams, patch: RecordsFilters) {
 
 /** Страница выдачи при выборе своих записей (максимум API). */
 const OWN_PAGE_SIZE = 100
+/** Предохранитель: столько своих записей за раз выбираем максимум. */
+const MAX_OWN_SELECT = 5000
 
 export function RecordsPage({ kind }: { kind: Kind }) {
   const { message } = App.useApp()
@@ -115,14 +116,14 @@ export function RecordsPage({ kind }: { kind: Kind }) {
     documentById.current.set(r.id, Boolean(r.document_available))
   }
   // «Выбрать мои к подписи»: все свои неподписанные записи под текущими фильтрами, со всех
-  // страниц, но не больше лимита массовой подписи (правки 11.12.2026).
+  // страниц и организаций (правки 11.12.2026). Подпись уходит на сервер частями.
   const [pickingOwn, setPickingOwn] = useState(false)
   const selectOwnSignable = async () => {
     if (!user) return
     setPickingOwn(true)
     try {
       const ids: string[] = []
-      for (let p = 1; ids.length < MAX_SIGN_BATCH; p += 1) {
+      for (let p = 1; ids.length < MAX_OWN_SELECT; p += 1) {
         const pageData = await JournalsService.getRecords(kind, {
           ...buildRecordsQuery(filters, p, text.searchParam, OWN_PAGE_SIZE),
           is_signed: false,
@@ -131,7 +132,7 @@ export function RecordsPage({ kind }: { kind: Kind }) {
         for (const r of pageData.items) {
           actionsById.current.set(r.id, r.actions ?? [])
           documentById.current.set(r.id, Boolean(r.document_available))
-          if (r.actions?.includes('sign') && ids.length < MAX_SIGN_BATCH) ids.push(r.id)
+          if (r.actions?.includes('sign') && ids.length < MAX_OWN_SELECT) ids.push(r.id)
         }
         if (p * OWN_PAGE_SIZE >= pageData.total) break
       }
