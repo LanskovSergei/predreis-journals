@@ -44,6 +44,7 @@ class Permission(str, Enum):
     CATALOG_MANAGE = "catalog:manage"
     CATALOG_DRIVER_CREATE = "catalog:driver_create"
     CATALOG_VEHICLE_CREATE = "catalog:vehicle_create"
+    CATALOG_DELETE = "catalog:delete"
     OCR_UPLOAD = "ocr:upload"
     STATS_VIEW = "stats:view"
     EJOURNAL_VIEW = "ejournal:view"
@@ -83,6 +84,9 @@ PERMISSION_ROLES: dict[Permission, frozenset[Role]] = {
     # Только добавление: правка и удаление картотеки остаются за CATALOG_MANAGE.
     Permission.CATALOG_DRIVER_CREATE: frozenset({_M, _P, _A, _S}),
     Permission.CATALOG_VEHICLE_CREATE: frozenset({_T, _P, _A, _S}),
+    # Удаление карточки водителя или ТС (например, случайного дубля) - только Админ и СА
+    # (решение 11.12.2026). Карточку с записями удалить нельзя.
+    Permission.CATALOG_DELETE: frozenset({_A, _S}),
     Permission.OCR_UPLOAD: frozenset({_P, _A, _S}),
     Permission.STATS_VIEW: frozenset({_M, _T, _P, _A, _S}),
     Permission.EJOURNAL_VIEW: frozenset({_P, _A, _S}),
@@ -117,6 +121,7 @@ PERMISSION_TITLES: dict[Permission, str] = {
     Permission.CATALOG_MANAGE: "Ведение справочников (создание в журналах пока не реализовано)",
     Permission.CATALOG_DRIVER_CREATE: "Добавление водителя в картотеку",
     Permission.CATALOG_VEHICLE_CREATE: "Добавление ТС в картотеку",
+    Permission.CATALOG_DELETE: "Удаление карточки водителя или ТС без записей",
     Permission.OCR_UPLOAD: "Загрузка сканов для распознавания (не реализовано)",
     Permission.STATS_VIEW: "Статистика стартовой страницы",
     Permission.EJOURNAL_VIEW: "Раздел «Электронные журналы» (список, просмотр, скачивание ZIP)",

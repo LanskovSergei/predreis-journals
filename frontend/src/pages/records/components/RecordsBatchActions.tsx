@@ -2,7 +2,7 @@ import { Card, Space, Typography, Button } from 'antd'
 import { DeleteOutlined, FilePdfOutlined, FileZipOutlined } from '@ant-design/icons'
 
 /** Сколько записей можно подписать за раз; совпадает с mass_sign_max_batch на сервере. */
-const MAX_SIGN_BATCH = 250
+export const MAX_SIGN_BATCH = 250
 
 interface Props {
   selectedCount: number

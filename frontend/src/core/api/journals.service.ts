@@ -149,6 +149,16 @@ export class JournalsService {
     return this.createDrivers([body])
   }
 
+  /** Удалить ручную карточку водителя без записей (Админ, СА). */
+  static async deleteDriver(id: string): Promise<void> {
+    await httpClient.delete(`${BASE_PATH}/catalog/drivers/${id}`)
+  }
+
+  /** Удалить ручную карточку ТС без записей (Админ, СА). */
+  static async deleteVehicle(id: string): Promise<void> {
+    await httpClient.delete(`${BASE_PATH}/catalog/vehicles/${id}`)
+  }
+
   static async updateDriver(id: string, body: Record<string, unknown>): Promise<any> {
     const { data } = await httpClient.patch(`${BASE_PATH}/catalog/drivers/${id}`, body)
     return data

@@ -622,7 +622,7 @@ class ManualCatalogService(CatalogService):
 
     async def delete_driver(self, principal: Principal, driver_id: uuid.UUID) -> None:
         """Удаляет ручного водителя без записей."""
-        self._require(principal, Permission.CATALOG_MANAGE)
+        self._require(principal, Permission.CATALOG_DELETE)
         driver = await self._get(Driver, driver_id)
         if driver.origin is CatalogOrigin.PLATFORM:
             raise ConflictError("Водитель из ПРЕДРЕЙС удаляется там", code="managed_by_predreis")
@@ -703,7 +703,7 @@ class ManualCatalogService(CatalogService):
 
     async def delete_vehicle(self, principal: Principal, vehicle_id: uuid.UUID) -> None:
         """Удаляет ручное ТС без записей."""
-        self._require(principal, Permission.CATALOG_MANAGE)
+        self._require(principal, Permission.CATALOG_DELETE)
         vehicle = await self._get(Vehicle, vehicle_id)
         if vehicle.origin is CatalogOrigin.PLATFORM:
             raise ConflictError("ТС из ПРЕДРЕЙС удаляется там", code="managed_by_predreis")
