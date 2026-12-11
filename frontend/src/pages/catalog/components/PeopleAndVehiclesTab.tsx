@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
-import { Space, Tag, Table, Input, Button } from 'antd'
-import { EditOutlined, PlusOutlined } from '@ant-design/icons'
+import { Space, Tag, Table, Input, Button, Popconfirm } from 'antd'
+import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
 import type { DriverFull, VehicleFull } from '../../../shared/types/api.types'
 import { formatDate } from '../../../shared/utils/labels'
 import { OrganizationSelect } from '../../../shared/components/CatalogSelects'
@@ -14,12 +14,15 @@ export function PeopleAndVehiclesTab({
   kind,
   canManage,
   canAdd = false,
+  canDelete = false,
   startCreate,
   onCreateConsumed,
 }: {
   kind: 'drivers' | 'vehicles'
   canManage: boolean
   canAdd?: boolean
+  /** Удаление карточки (Админ, СА). */
+  canDelete?: boolean
   startCreate?: boolean
   onCreateConsumed?: () => void
 }) {
@@ -30,6 +33,7 @@ export function PeopleAndVehiclesTab({
     data, loading,
     editing, setEditing,
     saving, save,
+    remove,
   } = usePeopleAndVehicles(kind)
 
   useEffect(() => {
@@ -38,6 +42,8 @@ export function PeopleAndVehiclesTab({
       onCreateConsumed?.()
     }
   }, [startCreate, setEditing, onCreateConsumed])
+
+  const deleteTitle = kind === 'drivers' ? 'Удалить водителя?' : 'Удалить ТС?'
 
   const driverColumns = [
     { title: 'ФИО', dataIndex: 'full_name' },
@@ -51,13 +57,29 @@ export function PeopleAndVehiclesTab({
     { title: 'СНИЛС', dataIndex: 'snils', width: 140, render: (v: string | null) => v || '—' },
     { title: 'ВУ', dataIndex: 'license_number', width: 130, render: (v: string | null) => v || '—' },
     { title: 'Источник', dataIndex: 'origin', width: 120, render: (v: 'platform' | 'manual') => <Tag bordered={false}>{ORIGIN[v]}</Tag> },
-    ...(canManage
+    ...(canManage || canDelete
       ? [{
           title: '',
           key: 'edit',
-          width: 60,
+          width: 90,
           render: (_: unknown, row: DriverFull) => (
-            <Button size="small" type="text" icon={<EditOutlined />} aria-label="Изменить" onClick={() => setEditing(row)} />
+            <Space size={0}>
+              {canManage && (
+                <Button size="small" type="text" icon={<EditOutlined />} aria-label="Изменить" onClick={() => setEditing(row)} />
+              )}
+              {canDelete && row.origin === 'manual' && (
+                <Popconfirm
+                  title={deleteTitle}
+                  description="Карточку с записями удалить нельзя - её делают неактивной."
+                  okText="Удалить"
+                  okButtonProps={{ danger: true }}
+                  cancelText="Отмена"
+                  onConfirm={() => remove(row.id)}
+                >
+                  <Button size="small" type="text" danger icon={<DeleteOutlined />} aria-label="Удалить" />
+                </Popconfirm>
+              )}
+            </Space>
           ),
         }]
       : []),
@@ -73,13 +95,29 @@ export function PeopleAndVehiclesTab({
       render: (v: string | null) => formatDate(v),
     },
     { title: 'Источник', dataIndex: 'origin', width: 120, render: (v: 'platform' | 'manual') => <Tag bordered={false}>{ORIGIN[v]}</Tag> },
-    ...(canManage
+    ...(canManage || canDelete
       ? [{
           title: '',
           key: 'edit',
-          width: 60,
+          width: 90,
           render: (_: unknown, row: VehicleFull) => (
-            <Button size="small" type="text" icon={<EditOutlined />} aria-label="Изменить" onClick={() => setEditing(row)} />
+            <Space size={0}>
+              {canManage && (
+                <Button size="small" type="text" icon={<EditOutlined />} aria-label="Изменить" onClick={() => setEditing(row)} />
+              )}
+              {canDelete && row.origin === 'manual' && (
+                <Popconfirm
+                  title={deleteTitle}
+                  description="Карточку с записями удалить нельзя - её делают неактивной."
+                  okText="Удалить"
+                  okButtonProps={{ danger: true }}
+                  cancelText="Отмена"
+                  onConfirm={() => remove(row.id)}
+                >
+                  <Button size="small" type="text" danger icon={<DeleteOutlined />} aria-label="Удалить" />
+                </Popconfirm>
+              )}
+            </Space>
           ),
         }]
       : []),

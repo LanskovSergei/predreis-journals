@@ -11,6 +11,7 @@ const CATALOG_SUBTITLE =
 export function CatalogPage() {
   const { hasPermission } = useAuth()
   const canManage = hasPermission('catalog:manage')
+  const canDelete = hasPermission('catalog:delete')
   const canView = hasPermission('catalog:view')
   const canAddDrivers = hasPermission('catalog:driver_create')
   const canAddVehicles = hasPermission('catalog:vehicle_create')
@@ -55,6 +56,7 @@ export function CatalogPage() {
             <PeopleAndVehiclesTab
               kind="drivers"
               canManage={canManage}
+              canDelete={canDelete}
               canAdd={canAddDrivers}
               startCreate={tab === 'drivers' && create === '1'}
               onCreateConsumed={clearCreate}
@@ -70,6 +72,7 @@ export function CatalogPage() {
             <PeopleAndVehiclesTab
               kind="vehicles"
               canManage={canManage}
+              canDelete={canDelete}
               canAdd={canAddVehicles}
               startCreate={tab === 'vehicles' && create === '1'}
               onCreateConsumed={clearCreate}

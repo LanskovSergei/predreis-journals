@@ -120,6 +120,17 @@ export function usePeopleAndVehicles(kind: 'drivers' | 'vehicles') {
     }
   }
 
+  /** Удаляет карточку (только ручную и без записей - проверяет сервер) и обновляет список. */
+  const remove = async (id: string) => {
+    try {
+      await (kind === 'drivers' ? JournalsService.deleteDriver(id) : JournalsService.deleteVehicle(id))
+      message.success(kind === 'drivers' ? 'Водитель удалён' : 'ТС удалено')
+      await load()
+    } catch (err) {
+      message.error(ApiErrorUtils.getMessage(err, 'Не удалось удалить карточку'))
+    }
+  }
+
   return {
     orgId, setOrgId,
     q, setQ,
@@ -127,5 +138,6 @@ export function usePeopleAndVehicles(kind: 'drivers' | 'vehicles') {
     data, loading,
     editing, setEditing,
     saving, save,
+    remove,
   }
 }

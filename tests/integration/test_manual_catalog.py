@@ -270,14 +270,19 @@ async def test_records_for_manual_catalog_and_delete_rules(stack: Stack) -> None
     assert record.status_code == 201, record.text
     assert record.json()["snapshot"]["organization"]["inn"] == org["inn"]
 
+    # Удалять карточки водителя и ТС могут только Админ и СА (решение 11.12.2026).
     assert (await c.delete(f"/api/v1/catalog/drivers/{driver['id']}", headers=h)).json()["error"][
         "code"
-    ] == "in_use"
+    ] == "permission_denied"
+    adm = stack.auth("admin")
+    assert (await c.delete(f"/api/v1/catalog/drivers/{driver['id']}", headers=adm)).json()[
+        "error"
+    ]["code"] == "in_use"
     assert (await c.delete(f"/api/v1/catalog/organizations/{org['id']}", headers=h)).json()[
         "error"
     ]["code"] == "in_use"
     assert (
-        await c.delete(f"/api/v1/catalog/vehicles/{spare['id']}", headers=h)
+        await c.delete(f"/api/v1/catalog/vehicles/{spare['id']}", headers=adm)
     ).status_code == 204  # без записей
     off = await c.patch(
         f"/api/v1/catalog/drivers/{driver['id']}", json={"is_active": False}, headers=h

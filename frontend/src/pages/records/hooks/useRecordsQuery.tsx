@@ -9,23 +9,31 @@ export const PAGE_SIZE = 10
 
 export const isSigning = (r: AnyRecord) => r.signing_status === 'queued' || r.signing_status === 'pending'
 
+/** Параметры запроса списка записей по фильтрам страницы. */
+export function buildRecordsQuery(
+  filters: RecordsFilters,
+  page: number,
+  searchParam: string,
+  pageSize: number = PAGE_SIZE,
+): Record<string, unknown> {
+  const q: Record<string, unknown> = { page, page_size: pageSize }
+  if (filters.organizationId) q.organization_id = filters.organizationId
+  if (filters.range?.[0]) q.date_from = filters.range[0].format('YYYY-MM-DD')
+  if (filters.range?.[1]) q.date_to = filters.range[1].format('YYYY-MM-DD')
+  if (filters.text) q[searchParam] = filters.text
+  if (filters.result) q.result = filters.result
+  if (filters.signed) q.is_signed = filters.signed === '1'
+  if (filters.note) q.has_note = filters.note === '1'
+  return q
+}
+
 export function useRecordsQuery(kind: Kind, filters: RecordsFilters, page: number, searchParam: string) {
   const { message, notification } = App.useApp()
   const [data, setData] = useState<Page<AnyRecord> | null>(null)
   const [loading, setLoading] = useState(true)
   const [trackedSigning, setTrackedSigning] = useState<Record<string, boolean>>({})
 
-  const queryParams = useMemo(() => {
-    const q: Record<string, unknown> = { page, page_size: PAGE_SIZE }
-    if (filters.organizationId) q.organization_id = filters.organizationId
-    if (filters.range?.[0]) q.date_from = filters.range[0].format('YYYY-MM-DD')
-    if (filters.range?.[1]) q.date_to = filters.range[1].format('YYYY-MM-DD')
-    if (filters.text) q[searchParam] = filters.text
-    if (filters.result) q.result = filters.result
-    if (filters.signed) q.is_signed = filters.signed === '1'
-    if (filters.note) q.has_note = filters.note === '1'
-    return q
-  }, [filters, page, searchParam])
+  const queryParams = useMemo(() => buildRecordsQuery(filters, page, searchParam), [filters, page, searchParam])
 
   // Номер последнего запроса списка: ответ на более ранний запрос, пришедший позже,
   // не должен затирать свежие данные (иначе после правки из списка видно старое значение).

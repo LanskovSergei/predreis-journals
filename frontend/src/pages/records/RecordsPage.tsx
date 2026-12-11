@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { App, Button, Card, Space } from 'antd'
-import { FilePdfOutlined, PlusOutlined } from '@ant-design/icons'
+import { FilePdfOutlined, PlusOutlined, CheckSquareOutlined } from '@ant-design/icons'
 import { useSearchParams } from 'react-router-dom'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useAuth } from '../../core/auth/useAuth'
@@ -10,7 +10,8 @@ import { RecordFormDrawer } from './components/RecordFormDrawer'
 import { RecordsFilterBar } from './components/RecordsFilterBar'
 import { RecordsBatchActions } from './components/RecordsBatchActions'
 import { RecordsTable } from './components/RecordsTable'
-import { PAGE_SIZE, useRecordsQuery } from './hooks/useRecordsQuery'
+import { MAX_SIGN_BATCH } from './components/RecordsBatchActions'
+import { PAGE_SIZE, buildRecordsQuery, useRecordsQuery } from './hooks/useRecordsQuery'
 import { useRecordActions } from './hooks/useRecordActions'
 import type { RecordsFilters } from './types'
 import { JournalsService } from '../../core/api/journals.service'
@@ -64,6 +65,9 @@ function writeFilterParams(params: URLSearchParams, patch: RecordsFilters) {
   return next
 }
 
+/** Страница выдачи при выборе своих записей (максимум API). */
+const OWN_PAGE_SIZE = 100
+
 export function RecordsPage({ kind }: { kind: Kind }) {
   const { message } = App.useApp()
   const text = TEXT[kind]
@@ -76,6 +80,8 @@ export function RecordsPage({ kind }: { kind: Kind }) {
   const canDelete = hasPermission(`${kind}:delete_unsigned`)
   const canExport = hasPermission(`${kind}:export`)
   const canCreate = hasPermission(`${kind}:create`)
+  // Медик и механик подписывают только свои осмотры (ТЗ): им - кнопка выбора своих записей.
+  const signsOwn = canSign && (user?.role === 'medic' || user?.role === 'mechanic')
 
   const filters = useMemo(() => filtersFromParams(params), [params])
   const [searchText, setSearchText] = useState(params.get('q') ?? '')
@@ -108,6 +114,37 @@ export function RecordsPage({ kind }: { kind: Kind }) {
     actionsById.current.set(r.id, r.actions ?? [])
     documentById.current.set(r.id, Boolean(r.document_available))
   }
+  // «Выбрать мои к подписи»: все свои неподписанные записи под текущими фильтрами, со всех
+  // страниц, но не больше лимита массовой подписи (правки 11.12.2026).
+  const [pickingOwn, setPickingOwn] = useState(false)
+  const selectOwnSignable = async () => {
+    if (!user) return
+    setPickingOwn(true)
+    try {
+      const ids: string[] = []
+      for (let p = 1; ids.length < MAX_SIGN_BATCH; p += 1) {
+        const pageData = await JournalsService.getRecords(kind, {
+          ...buildRecordsQuery(filters, p, text.searchParam, OWN_PAGE_SIZE),
+          is_signed: false,
+          specialist_user_id: user.user_id,
+        })
+        for (const r of pageData.items) {
+          actionsById.current.set(r.id, r.actions ?? [])
+          documentById.current.set(r.id, Boolean(r.document_available))
+          if (r.actions?.includes('sign') && ids.length < MAX_SIGN_BATCH) ids.push(r.id)
+        }
+        if (p * OWN_PAGE_SIZE >= pageData.total) break
+      }
+      setSelected(ids)
+      if (ids.length === 0) message.info('Своих записей к подписи нет')
+      else message.success(`Выбрано своих записей к подписи: ${ids.length}`)
+    } catch (err) {
+      message.error(ApiErrorUtils.getMessage(err, 'Не удалось выбрать записи'))
+    } finally {
+      setPickingOwn(false)
+    }
+  }
+
   const selectedWith = (action: string) =>
     selected.filter((id) => actionsById.current.get(id)?.includes(action))
   const signable = selectedWith('sign')
@@ -180,6 +217,11 @@ export function RecordsPage({ kind }: { kind: Kind }) {
         subtitle={text.subtitle}
         extra={
           <>
+            {signsOwn && (
+              <Button icon={<CheckSquareOutlined />} onClick={() => void selectOwnSignable()} loading={pickingOwn}>
+                Выбрать мои к подписи
+              </Button>
+            )}
             {canExport && (
               <Button icon={<FilePdfOutlined />} onClick={exportPeriod} loading={busy}>
                 Выгрузить PDF за период
