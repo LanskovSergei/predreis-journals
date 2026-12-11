@@ -5,6 +5,7 @@ import { ApiErrorUtils } from '../../../shared/utils/error.utils'
 import type { AnyRecord, Kind, RecordAction } from '../../../shared/types/api.types'
 import { formatDateTime, saveBlob } from '../../../shared/utils/labels'
 import { getDriverName, getVehicleLabel } from '../utils/recordLabels'
+import { MAX_SIGN_BATCH } from '../components/RecordsBatchActions'
 
 export function useRecordActions(
   kind: Kind,
@@ -38,7 +39,20 @@ export function useRecordActions(
   const sign = async (ids: string[]) => {
     setBusy(true)
     try {
-      const res = await JournalsService.signRecordsBatch(kind, ids)
+      // Сервер принимает до MAX_SIGN_BATCH записей за запрос - большие подборки (например, все
+      // записи специалиста за неделю) отправляем частями (правки 11.12.2026).
+      const results: Awaited<ReturnType<typeof JournalsService.signRecordsBatch>>['results'] = []
+      let signed = 0
+      for (let i = 0; i < ids.length; i += MAX_SIGN_BATCH) {
+        if (ids.length > MAX_SIGN_BATCH) {
+          message.loading({ key: 'sign-progress', content: `Отправляем на подпись: ${i} из ${ids.length}`, duration: 0 })
+        }
+        const part = await JournalsService.signRecordsBatch(kind, ids.slice(i, i + MAX_SIGN_BATCH))
+        signed += part.signed
+        results.push(...part.results)
+      }
+      message.destroy('sign-progress')
+      const res = { signed, results }
       reportBatch('Отправлено на подпись', res.signed, res.results)
 
       const queuedIds = res.results.filter((r) => r.ok).map((r) => r.record_id)
@@ -55,6 +69,7 @@ export function useRecordActions(
       setSelected([])
       await load(true)
     } catch (err) {
+      message.destroy('sign-progress')
       message.error(ApiErrorUtils.getMessage(err, 'Не удалось отправить на подпись'))
     } finally {
       setBusy(false)
