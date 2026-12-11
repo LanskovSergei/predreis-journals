@@ -34,6 +34,7 @@ function InlineEditCell<T>({ display, editable, initial, onSave, renderEditor, t
     setValueState(v)
   }
   const [saving, setSaving] = useState(false)
+  const contentRef = useRef<HTMLDivElement>(null)
 
   if (!editable) return <>{display}</>
 
@@ -55,9 +56,15 @@ function InlineEditCell<T>({ display, editable, initial, onSave, renderEditor, t
         if (next) setValue(initial)
         setOpen(next)
       }}
+      // Фокус - уже после того, как окошко встало на место, и без прокрутки: autoFocus
+      // срабатывал, пока окошко ещё было вверху страницы, и страницу уносило наверх
+      // (правки 11.12.2026).
+      afterOpenChange={(opened) => {
+        if (opened) contentRef.current?.querySelector('input')?.focus({ preventScroll: true })
+      }}
       title={title}
       content={
-        <Space orientation="vertical">
+        <Space orientation="vertical" ref={contentRef}>
           {renderEditor(value, setValue, () => void save())}
           <Space>
             <Button size="small" onClick={() => setOpen(false)}>
@@ -101,7 +108,6 @@ export function TimeEditCell({
           minuteStep={1}
           needConfirm={false}
           allowClear={false}
-          autoFocus
           // Выпадашку — внутрь поповера, иначе клик по ней закрывает поповер.
           getPopupContainer={(node) => node.parentElement ?? document.body}
           onChange={(t) => t && set(v.hour(t.hour()).minute(t.minute()).second(0))}
@@ -138,7 +144,6 @@ export function OdometerEditCell({
           min={0}
           max={10_000_000}
           precision={0}
-          autoFocus
           style={{ width: 160 }}
           onChange={(n) => set(n ?? null)}
           onPressEnter={save}
