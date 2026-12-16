@@ -35,12 +35,16 @@ def make_inn(prefix9: str) -> str:
 
 
 def org_body(**over: Any) -> dict[str, Any]:
-    """Тело новой организации."""
-    return {
+    """Тело новой организации: обязательны наименования, ОГРН/ОГРНИП и адрес."""
+    body = {
         "inn": make_inn("770000001"),
         "name": "ООО «Бумажный клиент»",
         "short_name": "Бумажный",
+        "legal_address": "г. Москва, ул. Тестовая, д. 1",
     } | over
+    if "ogrn" not in over:
+        body["ogrn"] = "304500116000157" if len(body["inn"]) == 12 else "1027700132195"
+    return body
 
 
 async def test_manual_organization_lifecycle(stack: Stack) -> None:
@@ -90,6 +94,18 @@ async def test_inn_is_validated_and_unique(stack: Stack) -> None:
         headers=h,
     )
     assert ip.status_code == 201  # ИНН ИП, 12 цифр
+
+    # Наименования, ОГРН/ОГРНИП и юридический адрес обязательны (правки 16.12.2026).
+    for missing in ("short_name", "ogrn", "legal_address"):
+        body = org_body(inn=make_inn("770000077"))
+        body.pop(missing)
+        assert (
+            await c.post("/api/v1/catalog/organizations", json=body, headers=h)
+        ).status_code == 422, missing
+    wrong = org_body(inn=make_inn("770000078"), ogrn="304500116000157")  # ОГРНИП у юрлица
+    assert (
+        await c.post("/api/v1/catalog/organizations", json=wrong, headers=h)
+    ).status_code == 422
 
 
 async def test_drivers_and_vehicles_can_be_added_to_any_organization(stack: Stack) -> None:
@@ -673,3 +689,36 @@ async def test_only_active_false_means_all_organizations(stack: Stack) -> None:
         headers=h,
     )
     assert all(o["is_active"] for o in only.json()["items"])
+
+
+async def test_inn_lookup_for_managers(stack: Stack, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Поиск по ИНН: реквизиты из ФНС для менеджеров; неверный ИНН и «не найдено» - понятные ошибки."""
+    from app.integrations.fns.client import InnLookupResult
+    from app.modules.catalog import router as catalog_router
+
+    async def fake(inn: str) -> InnLookupResult | None:
+        if inn == "7707083893":
+            return InnLookupResult(
+                inn=inn,
+                is_individual=False,
+                name="ООО «Тест»",
+                short_name="Тест",
+                ogrn="1027700132195",
+                legal_address="Москва",
+            )
+        return None
+
+    monkeypatch.setattr(catalog_router, "lookup_by_inn", fake)
+    c, url = stack.client, "/api/v1/catalog/organizations/lookup"
+    ok = await c.get(url, params={"inn": "7707083893"}, headers=stack.auth("manager"))
+    assert ok.status_code == 200 and ok.json()["legal_address"] == "Москва"
+    assert (
+        await c.get(url, params={"inn": "123"}, headers=stack.auth("manager"))
+    ).status_code == 422
+    missing = await c.get(
+        url, params={"inn": make_inn("770000099")}, headers=stack.auth("manager")
+    )
+    assert missing.status_code == 404
+    assert (
+        await c.get(url, params={"inn": "7707083893"}, headers=stack.auth("medic"))
+    ).status_code == 403

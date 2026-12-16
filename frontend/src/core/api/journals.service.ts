@@ -1,5 +1,6 @@
 import { httpClient } from './http.client'
 import type {
+  InnLookupResult,
   AnyRecord,
   DeleteBatchResult,
   Driver,
@@ -123,6 +124,19 @@ export class JournalsService {
   static async getOrganizationsPage(params: Record<string, unknown>): Promise<Page<any>> {
     const { data } = await httpClient.get(`${BASE_PATH}/catalog/organizations`, { params })
     return data
+  }
+
+  /** Реквизиты по ИНН из ФНС; null - не найдено или сервис ФНС недоступен. */
+  static async lookupOrganizationByInn(inn: string): Promise<InnLookupResult | null> {
+    try {
+      const { data } = await httpClient.get(`${BASE_PATH}/catalog/organizations/lookup`, {
+        params: { inn },
+        timeout: 20_000,
+      })
+      return data
+    } catch {
+      return null
+    }
   }
 
   static async createOrganization(body: Record<string, unknown>): Promise<any> {
