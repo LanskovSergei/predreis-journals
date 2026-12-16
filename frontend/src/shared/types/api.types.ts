@@ -184,6 +184,19 @@ export interface DeletionRequest {
   resolution_comment: string | null
 }
 
+/** Реквизиты организации по ИНН из ФНС (ЕГРЮЛ/ЕГРИП). */
+export interface InnLookupResult {
+  inn: string
+  is_individual: boolean
+  name: string
+  short_name: string
+  kpp: string | null
+  ogrn: string | null
+  /** Только у юрлица; у ИП адрес вводится вручную. */
+  legal_address: string | null
+  head_name: string | null
+}
+
 export interface OrganizationFull extends Organization {
   kpp: string | null
   ogrn: string | null

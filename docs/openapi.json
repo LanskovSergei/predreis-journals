@@ -2264,6 +2264,56 @@
         }
       }
     },
+    "/api/v1/catalog/organizations/lookup": {
+      "get": {
+        "tags": [
+          "Каталог"
+        ],
+        "summary": "Реквизиты по ИНН из ФНС",
+        "description": "Наименования, КПП, ОГРН/ОГРНИП и (у юрлица) адрес - как при заведении на платформе.",
+        "operationId": "lookup_organization_api_v1_catalog_organizations_lookup_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "inn",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "10 цифр (организация) или 12 (ИП)",
+              "title": "Inn"
+            },
+            "description": "10 цифр (организация) или 12 (ИП)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InnLookupResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/catalog/organizations/{org_id}": {
       "patch": {
         "tags": [
@@ -4263,6 +4313,79 @@
         "title": "HarmfulFactors",
         "description": "Признаки воздействия вредных факторов."
       },
+      "InnLookupResult": {
+        "properties": {
+          "inn": {
+            "type": "string",
+            "title": "Inn"
+          },
+          "is_individual": {
+            "type": "boolean",
+            "title": "Is Individual"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "short_name": {
+            "type": "string",
+            "title": "Short Name"
+          },
+          "kpp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kpp"
+          },
+          "ogrn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ogrn"
+          },
+          "legal_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legal Address"
+          },
+          "head_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "inn",
+          "is_individual",
+          "name",
+          "short_name"
+        ],
+        "title": "InnLookupResult",
+        "description": "Реквизиты, найденные по ИНН."
+      },
       "InspectionPhase": {
         "type": "string",
         "enum": [
@@ -5032,15 +5155,9 @@
             "title": "Legal Form"
           },
           "short_name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 512
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 1,
             "title": "Short Name"
           },
           "kpp": {
@@ -5056,26 +5173,13 @@
             "title": "Kpp"
           },
           "ogrn": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^(\\d{13}|\\d{15})$"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "pattern": "^(\\d{13}|\\d{15})$",
             "title": "Ogrn"
           },
           "legal_address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "minLength": 1,
             "title": "Legal Address"
           },
           "head_name": {
@@ -5187,6 +5291,9 @@
         },
         "type": "object",
         "required": [
+          "short_name",
+          "ogrn",
+          "legal_address",
           "inn",
           "name"
         ],

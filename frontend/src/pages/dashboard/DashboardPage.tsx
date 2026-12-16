@@ -25,8 +25,13 @@ export function DashboardPage() {
   return (
     <Space orientation="vertical" size="large" style={{ width: '100%' }}>
       <PageHeader
-        title="Электронные журналы"
-        subtitle="Медосмотры и техконтроль: записи, подписи и выгрузки"
+        // Для клиента раздел называется «Отчёт», как в меню платформы (правки 16.12.2026).
+        title={user?.role === 'client' ? 'Отчёт' : 'Электронные журналы'}
+        subtitle={
+          user?.role === 'client'
+            ? 'Медосмотры и техконтроль ваших водителей и ТС'
+            : 'Медосмотры и техконтроль: записи, подписи и выгрузки'
+        }
       />
 
       {isSpecialist && <DashboardCertificateAlert cert={cert} />}

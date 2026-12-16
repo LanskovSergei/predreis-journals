@@ -8,8 +8,12 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
+from app.core.errors import NotFoundError, ValidationFailedError
 from app.core.security import Principal, get_principal
 from app.domain.enums import CatalogOrigin
+from app.domain.permissions import Permission
+from app.domain.validators import validate_inn
+from app.integrations.fns.client import InnLookupResult, lookup_by_inn
 from app.modules.catalog.schemas import (
     DriverOut,
     DriversCreate,
@@ -93,6 +97,30 @@ async def list_vehicles(
 def _manual(session: AsyncSession) -> ManualCatalogService:
     """Создаёт сервис ручного каталога."""
     return ManualCatalogService(session)
+
+
+@router.get(
+    "/organizations/lookup",
+    response_model=InnLookupResult,
+    summary="Реквизиты по ИНН из ФНС",
+)
+async def lookup_organization(
+    inn: str = Query(description="10 цифр (организация) или 12 (ИП)"),
+    principal: Principal = Depends(get_principal),
+) -> InnLookupResult:
+    """Наименования, КПП, ОГРН/ОГРНИП и (у юрлица) адрес - как при заведении на платформе."""
+    CatalogService._require(principal, Permission.CATALOG_MANAGE)
+    inn = inn.strip()
+    if not validate_inn(inn):
+        raise ValidationFailedError(
+            "Неверный ИНН: нужно 10 или 12 цифр с верными контрольными разрядами"
+        )
+    found = await lookup_by_inn(inn)
+    if found is None:
+        raise NotFoundError(
+            "По этому ИНН ничего не найдено в ЕГРЮЛ/ЕГРИП - заполните реквизиты вручную"
+        )
+    return found
 
 
 @router.post(

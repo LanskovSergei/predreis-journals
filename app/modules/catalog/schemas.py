@@ -6,7 +6,7 @@ import uuid
 from datetime import date
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.domain.enums import CatalogOrigin, ContractType, Gender, WorkFormat
 from app.domain.validators import normalize_plate, validate_inn
@@ -111,7 +111,21 @@ class OrganizationCreate(_OrganizationFields):
         description="10 цифр (организация) или 12 (ИП), проверяются контрольные разряды"
     )
     name: str = Field(min_length=1, max_length=512)
+    # Как при заведении клиента на платформе: обязательны полное и краткое наименование,
+    # ОГРН (ОГРНИП у ИП) и юридический адрес (правки 16.12.2026).
+    short_name: str = Field(min_length=1, max_length=512)
+    ogrn: str = Field(pattern=r"^(\d{13}|\d{15})$")
+    legal_address: str = Field(min_length=1)
     contract_until: date | None = DEFAULT_CONTRACT_UNTIL
+
+    @model_validator(mode="after")
+    def _ogrn_matches_inn(self) -> OrganizationCreate:
+        """У юрлица ОГРН - 13 цифр, у ИП ОГРНИП - 15."""
+        expected = 15 if len(self.inn) == 12 else 13
+        if len(self.ogrn) != expected:
+            kind = "ОГРНИП (15 цифр)" if expected == 15 else "ОГРН (13 цифр)"
+            raise ValueError(f"Для этого ИНН нужен {kind}")
+        return self
 
     @field_validator("inn")
     @classmethod
