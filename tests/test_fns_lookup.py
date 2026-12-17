@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import io
+from pathlib import Path
+
 import httpx
 import pytest
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfgen import canvas
 
-from app.integrations.fns.client import lookup_by_inn, parse_row
+from app.integrations.fns.client import lookup_by_inn, parse_address_from_extract, parse_row
 
 pytestmark = pytest.mark.asyncio
 
@@ -42,18 +48,69 @@ def test_entrepreneur_without_address_and_with_prefix() -> None:
     assert res.short_name == "ИП Петров Пётр Петрович" and res.ogrn == "304500116000157"
 
 
-async def test_lookup_two_step_request() -> None:
-    """Сначала поиск с токеном, затем выдача; берётся строка именно с этим ИНН."""
+# Фрагменты текста настоящих выписок ЕГРЮЛ (pypdf), 17.12.2026.
+EXTRACT_SBER = """Место нахождения и адрес юридического лица
+5 Адрес юридического лица 117312,
+Г.МОСКВА,
+УЛ. ВАВИЛОВА,
+Д.19
+6 ГРН и дата внесения в ЕГРЮЛ записи,
+содержащей указанные сведения"""
+EXTRACT_FLAT = """1217700045617
+7 Адрес юридического лица 117525,
+Г.МОСКВА,
+ВН.ТЕР.Г. МУНИЦИПАЛЬНЫЙ ОКРУГ
+ЧЕРТАНОВО СЕВЕРНОЕ,
+ПР-Д СУМСКОЙ,
+Д. 23, К. 1,
+КВ. 19
+8 ГРН и дата внесения в ЕГРЮЛ записи,"""
+
+
+def test_address_from_extract_text() -> None:
+    """Адрес собирается из строк пункта «Адрес юридического лица» до следующего пункта."""
+    assert parse_address_from_extract(EXTRACT_SBER) == "117312, Г.МОСКВА, УЛ. ВАВИЛОВА, Д.19"
+    assert parse_address_from_extract(EXTRACT_FLAT) == (
+        "117525, Г.МОСКВА, ВН.ТЕР.Г. МУНИЦИПАЛЬНЫЙ ОКРУГ ЧЕРТАНОВО СЕВЕРНОЕ, "
+        "ПР-Д СУМСКОЙ, Д. 23, К. 1, КВ. 19"
+    )
+    assert parse_address_from_extract("нет адреса") is None
+
+
+def _extract_pdf(text: str) -> bytes:
+    """PDF с текстом выписки - построчно, шрифтом с кириллицей."""
+    font = Path(__file__).resolve().parents[1] / "app/assets/fonts/DejaVuSans.ttf"
+    pdfmetrics.registerFont(TTFont("DejaVuTest", str(font)))
+    buf = io.BytesIO()
+    pdf = canvas.Canvas(buf)
+    pdf.setFont("DejaVuTest", 10)
+    for n, line in enumerate(text.splitlines()):
+        pdf.drawString(40, 800 - 14 * n, line)
+    pdf.save()
+    return buf.getvalue()
+
+
+async def test_lookup_two_step_request_with_extract_address() -> None:
+    """Поиск с токеном, выдача (берётся строка с этим ИНН), адрес - из выписки ЕГРЮЛ."""
+    row = {k: v for k, v in UL_ROW.items() if k != "a"} | {"t": "rowtok"}
 
     def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
         if request.method == "POST":
             return httpx.Response(200, json={"t": "tok"})
-        assert request.url.path == "/search-result/tok"
-        return httpx.Response(200, json={"rows": [IP_ROW | {"i": "1"}, UL_ROW]})
+        if path == "/search-result/tok":
+            return httpx.Response(200, json={"rows": [IP_ROW | {"i": "1"}, row]})
+        if path == "/vyp-request/rowtok":
+            return httpx.Response(200, json={"t": "rowtok"})
+        if path == "/vyp-status/rowtok":
+            return httpx.Response(200, json={"status": "ready"})
+        assert path == "/vyp-download/rowtok"
+        return httpx.Response(200, content=_extract_pdf(EXTRACT_SBER))
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         res = await lookup_by_inn("7707083893", client)
     assert res is not None and res.inn == "7707083893"
+    assert res.legal_address == "117312, Г.МОСКВА, УЛ. ВАВИЛОВА, Д.19"
 
 
 async def test_lookup_returns_none_when_fns_is_down() -> None:
