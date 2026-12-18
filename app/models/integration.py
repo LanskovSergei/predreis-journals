@@ -46,6 +46,23 @@ class OutboxEvent(Base):
     last_error: Mapped[str | None] = mapped_column(Text)
 
 
+class WaybillDispute(Base):
+    """Отметка «Спорный» на ЭПЛ из Предрейса и её причина.
+
+    Хранится отдельно от записей журналов: подписанная запись неизменяема,
+    а отметку менеджер ставит и снимает в любой момент. Наличие строки
+    означает, что ЭПЛ сейчас помечен спорным.
+    """
+
+    __tablename__ = "waybill_disputes"
+
+    epl_waybill_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    reason: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
 class SyncState(Base):
     """Курсор сверки справочников с Предрейсом по каждой сущности."""
 

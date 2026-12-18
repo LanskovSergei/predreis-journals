@@ -51,6 +51,10 @@ interface RecordBase {
   result: Result
   note?: string | null
   has_note?: boolean
+  /** ЭПЛ помечен в Предрейсе спорным; клиенту и диспетчеру не приходит. */
+  disputed?: boolean
+  /** Комментарий менеджера Предрейса: почему ЭПЛ спорный. */
+  dispute_reason?: string | null
   deletion_pending?: boolean
   in_journal_reserved?: boolean
   signature: SignatureInfo | null

@@ -24,7 +24,14 @@ from app.core.db import get_sessionmaker
 from app.core.errors import AppError
 from app.core.logging import setup_logging
 from app.core.storage import Storage, get_storage
-from app.integrations.predreis.events import Envelope, UnmappableEventError, map_envelope
+from app.integrations.predreis.events import (
+    DISPUTE_EVENT,
+    Envelope,
+    UnmappableEventError,
+    map_dispute,
+    map_envelope,
+)
+from app.modules.integration.disputes import set_dispute
 from app.modules.integration.failures import record_failure
 from app.modules.integration.service import IntegrationService
 
@@ -49,6 +56,29 @@ class Handled:
     failure: tuple[str, str | None] | None = None
 
 
+async def _handle_dispute(
+    envelope: Envelope, session_factory: async_sessionmaker[AsyncSession]
+) -> Handled:
+    """Ставит или снимает отметку «Спорный» на ЭПЛ.
+
+    Событие само по себе идемпотентно (последнее состояние побеждает), и
+    записей по рейсу может ещё не быть - отметка дождётся их в своей таблице.
+    """
+    try:
+        event = map_dispute(envelope)
+    except UnmappableEventError as exc:
+        return Handled(Outcome.ACK, failure=(exc.reason, exc.detail))
+    try:
+        async with session_factory() as session:
+            await set_dispute(session, event.waybill_id, event.disputed, event.reason)
+            await session.commit()
+    except (DBAPIError, SQLAlchemyError, OSError) as exc:
+        logger.error("Временный сбой при обработке %s: %s", envelope.id, type(exc).__name__)
+        return Handled(Outcome.REQUEUE)
+    logger.info("Сообщение %s: спорный=%s", envelope.id, event.disputed)
+    return Handled(Outcome.ACK, status="dispute")
+
+
 async def handle_envelope(
     envelope: Envelope,
     session_factory: async_sessionmaker[AsyncSession],
@@ -57,6 +87,8 @@ async def handle_envelope(
     attempts: dict[str, int],
 ) -> Handled:
     """Превращает конверт в запись; отказы возвращает значением, не записывая их."""
+    if envelope.event_type == DISPUTE_EVENT:
+        return await _handle_dispute(envelope, session_factory)
     try:
         event = map_envelope(envelope)
     except UnmappableEventError as exc:

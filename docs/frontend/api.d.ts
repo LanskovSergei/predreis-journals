@@ -150,6 +150,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/medical/records/{record_id}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Скачать электронный документ подписанной записи (ZIP)
+         * @description ZIP: record.xml, record.pdf, подпись, README со сведениями о подписи, manifest.xml.
+         */
+        get: operations["download_document_api_v1_medical_records__record_id__document_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/medical/records/{record_id}": {
         parameters: {
             query?: never;
@@ -302,6 +322,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/technical/records/{record_id}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Скачать электронный документ подписанной записи (ZIP)
+         * @description ZIP: record.xml, record.pdf, подпись, README со сведениями о подписи, manifest.xml.
+         */
+        get: operations["download_document_api_v1_technical_records__record_id__document_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/technical/records/{record_id}": {
         parameters: {
             query?: never;
@@ -442,7 +482,7 @@ export interface paths {
         post?: never;
         /**
          * Удалить подписанную запись напрямую (Админ/СА)
-         * @description Прямое удаление записи типа Б.
+         * @description Прямое удаление записи типа Б (по ТЗ — СА; право есть и у Админа).
          */
         delete: operations["delete_signed_api_v1_records__kind___record_id__signed_delete"];
         options?: never;
@@ -516,6 +556,26 @@ export interface paths {
          * @description ТС к любой организации; госномер уникален в организации.
          */
         post: operations["create_vehicles_api_v1_catalog_vehicles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/organizations/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Реквизиты по ИНН из ФНС
+         * @description Наименования, КПП, ОГРН/ОГРНИП и (у юрлица) адрес - как при заведении на платформе.
+         */
+        get: operations["lookup_organization_api_v1_catalog_organizations_lookup_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1031,7 +1091,7 @@ export interface components {
             birth_date?: string | null;
             /**
              * Snils
-             * @description СНИЛС, проверяется контрольное число
+             * @description СНИЛС; контрольное число не проверяется
              */
             snils?: string | null;
             /** License Number */
@@ -1094,7 +1154,7 @@ export interface components {
             birth_date?: string | null;
             /**
              * Snils
-             * @description СНИЛС, проверяется контрольное число
+             * @description СНИЛС; контрольное число не проверяется
              */
             snils?: string | null;
             /** License Number */
@@ -1156,6 +1216,8 @@ export interface components {
              * Format: uuid
              */
             organization_id: string;
+            /** Organization Name */
+            organization_name?: string | null;
             /**
              * Period From
              * Format: date
@@ -1227,6 +1289,28 @@ export interface components {
          * @enum {string}
          */
         HarmfulFactors: "absent" | "detected";
+        /**
+         * InnLookupResult
+         * @description Реквизиты, найденные по ИНН.
+         */
+        InnLookupResult: {
+            /** Inn */
+            inn: string;
+            /** Is Individual */
+            is_individual: boolean;
+            /** Name */
+            name: string;
+            /** Short Name */
+            short_name: string;
+            /** Kpp */
+            kpp?: string | null;
+            /** Ogrn */
+            ogrn?: string | null;
+            /** Legal Address */
+            legal_address?: string | null;
+            /** Head Name */
+            head_name?: string | null;
+        };
         /**
          * InspectionPhase
          * @description Тип медосмотра.
@@ -1430,6 +1514,18 @@ export interface components {
             signing_error?: string | null;
             /** Actions */
             actions: string[];
+            /**
+             * Document Available
+             * @default false
+             */
+            document_available: boolean;
+            /**
+             * Disputed
+             * @default false
+             */
+            disputed: boolean;
+            /** Dispute Reason */
+            dispute_reason?: string | null;
         };
         /**
          * MedicalRecordUpdate
@@ -1498,13 +1594,13 @@ export interface components {
             /** Legal Form */
             legal_form?: string | null;
             /** Short Name */
-            short_name?: string | null;
+            short_name: string;
             /** Kpp */
             kpp?: string | null;
             /** Ogrn */
-            ogrn?: string | null;
+            ogrn: string;
             /** Legal Address */
-            legal_address?: string | null;
+            legal_address: string;
             /** Head Name */
             head_name?: string | null;
             /** Email */
@@ -1578,6 +1674,20 @@ export interface components {
             is_active: boolean;
             /** Note */
             note: string | null;
+        };
+        /**
+         * OrganizationStats
+         * @description Организации на сводке: активные, всего, на бумаге и на ЭПЛ.
+         */
+        OrganizationStats: {
+            /** Active */
+            active: number;
+            /** Total */
+            total: number;
+            /** Paper */
+            paper: number;
+            /** Epl */
+            epl: number;
         };
         /**
          * OrganizationUpdate
@@ -1768,7 +1878,7 @@ export interface components {
         };
         /**
          * SpecialistOut
-         * @description Специалист (медик или механик): сертификат и, для СА, счётчики записей.
+         * @description Специалист (медик или механик): сертификат и счётчики записей, включая ЭПЛ.
          */
         SpecialistOut: {
             /**
@@ -1831,7 +1941,7 @@ export interface components {
          * @description Статистика для роли. Для медика и механика показывается только их журнал.
          */
         StatsOut: {
-            organizations?: components["schemas"]["CountPair"] | null;
+            organizations?: components["schemas"]["OrganizationStats"] | null;
             drivers?: components["schemas"]["CountPair"] | null;
             medical?: components["schemas"]["app__modules__stats__service__RecordCounters"] | null;
             technical?: components["schemas"]["app__modules__stats__service__RecordCounters"] | null;
@@ -1926,6 +2036,18 @@ export interface components {
             signing_error?: string | null;
             /** Actions */
             actions: string[];
+            /**
+             * Document Available
+             * @default false
+             */
+            document_available: boolean;
+            /**
+             * Disputed
+             * @default false
+             */
+            disputed: boolean;
+            /** Dispute Reason */
+            dispute_reason?: string | null;
         };
         /**
          * TechnicalRecordUpdate
@@ -2076,7 +2198,7 @@ export interface components {
         WorkFormat: "epl" | "paper" | "hybrid";
         /**
          * RecordCounters
-         * @description Счётчики записей специалиста: «на подпись / подписанных / всего».
+         * @description Счётчики записей специалиста: «на подпись / подписанных / всего», включая ЭПЛ.
          */
         app__modules__specialists__schemas__RecordCounters: {
             /** To Sign */
@@ -2085,6 +2207,11 @@ export interface components {
             signed: number;
             /** Total */
             total: number;
+            /**
+             * Epl
+             * @default 0
+             */
+            epl: number;
         };
         /**
          * RecordCounters
@@ -2343,6 +2470,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeleteBatchResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_document_api_v1_medical_records__record_id__document_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
                 };
             };
             /** @description Validation Error */
@@ -2692,6 +2850,37 @@ export interface operations {
             };
         };
     };
+    download_document_api_v1_technical_records__record_id__document_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_record_api_v1_technical_records__record_id__get: {
         parameters: {
             query?: never;
@@ -2956,7 +3145,10 @@ export interface operations {
     };
     delete_signed_api_v1_records__kind___record_id__signed_delete: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Причина (пишется в аудит) */
+                reason?: string | null;
+            };
             header?: never;
             path: {
                 kind: components["schemas"]["JournalKind"];
@@ -3174,6 +3366,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VehicleOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lookup_organization_api_v1_catalog_organizations_lookup_get: {
+        parameters: {
+            query: {
+                /** @description 10 цифр (организация) или 12 (ИП) */
+                inn: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InnLookupResult"];
                 };
             };
             /** @description Validation Error */

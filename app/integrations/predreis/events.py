@@ -15,7 +15,8 @@ from pydantic import BaseModel, ValidationError
 
 from app.integrations.predreis.schemas import EplRecordEvent, normalize_gender
 
-EventType = Literal["journal.medical_exam", "journal.technical_exam"]
+EventType = Literal["journal.medical_exam", "journal.technical_exam", "journal.waybill_dispute"]
+DISPUTE_EVENT = "journal.waybill_dispute"
 _MISSING = object()
 
 
@@ -132,6 +133,30 @@ def _phase_title(p: dict[str, Any]) -> str | None:
     return None
 
 
+class DisputeEvent(BaseModel):
+    """Менеджер Предрейса поставил или снял отметку «Спорный» на ЭПЛ."""
+
+    waybill_id: uuid.UUID
+    disputed: bool
+    reason: str | None = None
+
+
+def map_dispute(env: Envelope) -> DisputeEvent:
+    """Разбирает событие об отметке «Спорный»; бросает UnmappableEventError с причиной."""
+    p = env.payload
+    try:
+        return DisputeEvent.model_validate(
+            {
+                "waybill_id": pick(p, "waybill_id") or env.entity_id,
+                "disputed": pick(p, "disputed"),
+                "reason": pick(p, "dispute_reason", "reason"),
+            }
+        )
+    except ValidationError as exc:
+        problems = sorted({".".join(str(x) for x in e["loc"]) for e in exc.errors()})
+        raise UnmappableEventError("invalid_payload", "; ".join(problems)) from exc
+
+
 def map_envelope(env: Envelope) -> EplRecordEvent:
     """Строит нормализованное событие; бросает UnmappableEventError с причиной."""
     p = env.payload
@@ -204,6 +229,8 @@ def map_envelope(env: Envelope) -> EplRecordEvent:
         "recorded_at": pick(p, "recorded_at", "inspection.recorded_at"),
         "approved": pick(p, "approved", "admitted", "допуск", "inspection.approved"),
         "critical_flag": pick(p, "critical_flag"),
+        "disputed": pick(p, "disputed"),
+        "dispute_reason": pick(p, "dispute_reason"),
     }
     if technical:
         data |= {

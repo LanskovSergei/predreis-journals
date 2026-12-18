@@ -39,6 +39,7 @@ from app.models.records import MedicalRecord, TechnicalRecord
 from app.modules.audit.service import append_audit
 from app.modules.catalog.service import ensure_principal_user
 from app.modules.integration import outbox
+from app.modules.integration.disputes import disputes_for
 from app.modules.records.schemas import (
     DeleteBatchResult,
     RecordFilters,
@@ -235,6 +236,25 @@ class BaseRecordService:
             cert_valid_to=doc.cert_valid_to,
             signed_at=doc.signed_at,
         )
+
+    # --- отметка «Спорный» -----------------------------------------------------------------
+    async def mark_disputed(
+        self, principal: Principal, rows: Sequence[AnyRecord], items: Sequence[Any]
+    ) -> None:
+        """Проставляет в ответах архива отметку «Спорный ЭПЛ» и её причину.
+
+        Причину пишет менеджер Предрейса для своих, поэтому клиенту и
+        диспетчеру отметка не показывается.
+        """
+        if principal.role in CLIENT_ROLES:
+            return
+        reasons = await disputes_for(self.session, [r.epl_waybill_id for r in rows])
+        if not reasons:
+            return
+        for record, item in zip(rows, items, strict=True):
+            if record.epl_waybill_id in reasons:
+                item.disputed = True
+                item.dispute_reason = reasons[record.epl_waybill_id]
 
     # --- состояние подписи -----------------------------------------------------------------
     async def signing_jobs(self, record_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, SignJob]:
