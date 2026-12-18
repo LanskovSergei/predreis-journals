@@ -72,3 +72,7 @@ class TechnicalRecordOut(BaseModel):
     actions: list[str]
     document_available: bool = False
     """Можно скачать электронный документ подписанной записи (GET …/{id}/document)."""
+    disputed: bool = False
+    """ЭПЛ помечен в Предрейсе спорным (только для ролей Предрейса и специалистов)."""
+    dispute_reason: str | None = None
+    """Почему ЭПЛ спорный: комментарий менеджера Предрейса."""

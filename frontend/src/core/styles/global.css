@@ -37,3 +37,6 @@ a:hover { color: var(--predreis-secondary); }
 /* ТЗ: запись с примечанием подсвечивается в архиве */
 .row-with-note > td { background: #fff8e6 !important; }
 .row-with-note:hover > td { background: #fff1cc !important; }
+/* Запись по ЭПЛ, который в Предрейсе помечен спорным. */
+.row-disputed > td { background: #fff1f0 !important; }
+.row-disputed:hover > td { background: #ffe3e0 !important; }

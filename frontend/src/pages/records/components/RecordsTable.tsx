@@ -66,6 +66,15 @@ export function RecordsTable({
       )}
       <Tag bordered={false}>{sourceLabels[r.source]}</Tag>
       {r.deletion_pending && <Tag color="orange">На удалении</Tag>}
+      {r.disputed && (
+        // Причину показываем текстом, а не подсказкой: на телефоне подсказку не открыть.
+        <>
+          <Tag color="error">Спорный ЭПЛ</Tag>
+          <Typography.Text type="danger" style={{ fontSize: 12 }}>
+            {r.dispute_reason || 'Причина в Предрейсе не указана'}
+          </Typography.Text>
+        </>
+      )}
       {r.signing_status === 'failed' && r.signing_error && (
         <Tooltip title={r.signing_error}>
           <Tag color="error">Подпись не прошла</Tag>
@@ -227,7 +236,7 @@ export function RecordsTable({
       dataSource={data}
       scroll={{ x: 960 }}
       // Подсветка замечаний - подсказка менеджерам, клиенту её не показываем.
-      rowClassName={(r) => (!isClient && r.has_note ? 'row-with-note' : '')}
+      rowClassName={(r) => (r.disputed ? 'row-disputed' : !isClient && r.has_note ? 'row-with-note' : '')}
       rowSelection={
         canSign || canDelete || canExport
           ? { selectedRowKeys: selected, onChange: (keys) => onSelectionChange(keys as string[]), preserveSelectedRowKeys: true }

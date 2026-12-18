@@ -4862,6 +4862,22 @@
             "type": "boolean",
             "title": "Document Available",
             "default": false
+          },
+          "disputed": {
+            "type": "boolean",
+            "title": "Disputed",
+            "default": false
+          },
+          "dispute_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispute Reason"
           }
         },
         "type": "object",
@@ -6541,6 +6557,22 @@
             "type": "boolean",
             "title": "Document Available",
             "default": false
+          },
+          "disputed": {
+            "type": "boolean",
+            "title": "Disputed",
+            "default": false
+          },
+          "dispute_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispute Reason"
           }
         },
         "type": "object",

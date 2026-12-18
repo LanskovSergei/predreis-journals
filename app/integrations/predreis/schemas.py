@@ -255,6 +255,8 @@ class EplRecordEvent(BaseModel):
     harmful_factors: str | list[str] | None = None
     approved: bool | None = None
     critical_flag: bool | None = None
+    disputed: bool | None = None
+    dispute_reason: str | None = None
     recorded_at: datetime | None = None
     medic_license_series: str | None = None
     medic_license_number: str | None = None

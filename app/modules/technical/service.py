@@ -183,6 +183,7 @@ class TechnicalService(BaseRecordService):
         docs = await self.signatures([r.id for r in rows])
         jobs = await self.signing_jobs([r.id for r in rows])
         items = [self.build_out(principal, r, docs.get(r.id), jobs.get(r.id)) for r in rows]
+        await self.mark_disputed(principal, rows, items)
         return Page[TechnicalRecordOut](
             items=items, total=total, page=params.page, page_size=params.page_size
         )

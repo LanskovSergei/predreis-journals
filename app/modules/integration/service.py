@@ -41,6 +41,7 @@ from app.models.records import MedicalRecord, TechnicalRecord
 from app.modules.audit.service import append_audit
 from app.modules.catalog.service import upsert_specialist
 from app.modules.ejournal.container import sha256_hex
+from app.modules.integration.disputes import set_dispute
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +92,11 @@ class IntegrationService:
                 outcome = "skipped"
             else:
                 await self._handle_epl(event, performed_at)
+            # Рейс помечен спорным ещё до завершения: отметка приходит вместе
+            # с осмотром. Отсутствие признака отметку не снимает - её снимает
+            # только отдельное событие.
+            if event.disputed:
+                await set_dispute(self.session, event.waybill_id, True, event.dispute_reason)
             await self.session.execute(
                 update(InboxEvent)
                 .where(InboxEvent.event_id == event.event_id)
