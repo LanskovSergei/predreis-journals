@@ -37,6 +37,14 @@ IP_PREFIX_FULL = "Индивидуальный предприниматель"
 IP_PREFIX_SHORT = "ИП"
 
 
+class FnsUnavailableError(Exception):
+    """Сервис ФНС не ответил или ответил не так, как ожидалось.
+
+    Отличается от «по ИНН ничего не найдено»: пользователь должен понять,
+    что дело не в ИНН, и ввести реквизиты вручную либо повторить позже.
+    """
+
+
 class InnLookupResult(BaseModel):
     """Реквизиты, найденные по ИНН."""
 
@@ -154,16 +162,22 @@ async def lookup_by_inn(
         client: HTTP-клиент (для тестов); по умолчанию создаётся свой.
 
     Returns:
-        Реквизиты или ``None``, если ничего не найдено или сервис ФНС недоступен.
+        Реквизиты или ``None``, если по ИНН ничего не найдено.
+
+    Raises:
+        FnsUnavailableError: сервис ФНС недоступен, требует капчу или ответил не в том виде.
     """
     own = client is None
     http = client or httpx.AsyncClient(timeout=TIMEOUT_SEC)
     try:
         first = await http.post(f"{FNS_URL}/", data={"query": inn, "region": "", "page": ""})
         first.raise_for_status()
-        token = first.json().get("t")
+        started = first.json()
+        if started.get("captchaRequired"):
+            raise FnsUnavailableError("ФНС требует капчу")
+        token = started.get("t")
         if not token:
-            return None
+            raise FnsUnavailableError("ФНС не выдал токен поиска")
         second = await http.get(f"{FNS_URL}/search-result/{token}")
         second.raise_for_status()
         rows = second.json().get("rows") or []
@@ -174,9 +188,9 @@ async def lookup_by_inn(
         if not result.is_individual and not result.legal_address and match.get("t"):
             result.legal_address = await _address_from_extract(http, str(match["t"]))
         return result
-    except (httpx.HTTPError, ValueError) as exc:
+    except (httpx.HTTPError, ValueError, AttributeError) as exc:
         logger.warning("Поиск по ИНН %s в ФНС не удался: %s", inn, exc)
-        return None
+        raise FnsUnavailableError(str(exc)) from exc
     finally:
         if own:
             await http.aclose()

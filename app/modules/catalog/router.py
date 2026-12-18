@@ -8,12 +8,12 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
-from app.core.errors import NotFoundError, ValidationFailedError
+from app.core.errors import NotFoundError, UpstreamError, ValidationFailedError
 from app.core.security import Principal, get_principal
 from app.domain.enums import CatalogOrigin
 from app.domain.permissions import Permission
 from app.domain.validators import validate_inn
-from app.integrations.fns.client import InnLookupResult, lookup_by_inn
+from app.integrations.fns.client import FnsUnavailableError, InnLookupResult, lookup_by_inn
 from app.modules.catalog.schemas import (
     DriverOut,
     DriversCreate,
@@ -115,7 +115,12 @@ async def lookup_organization(
         raise ValidationFailedError(
             "Неверный ИНН: нужно 10 или 12 цифр с верными контрольными разрядами"
         )
-    found = await lookup_by_inn(inn)
+    try:
+        found = await lookup_by_inn(inn)
+    except FnsUnavailableError as exc:
+        raise UpstreamError(
+            "Сервис ФНС сейчас недоступен - заполните реквизиты вручную или повторите позже"
+        ) from exc
     if found is None:
         raise NotFoundError(
             "По этому ИНН ничего не найдено в ЕГРЮЛ/ЕГРИП - заполните реквизиты вручную"

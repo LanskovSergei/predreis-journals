@@ -32,7 +32,13 @@ export function OrganizationFormModal({ editing, saving, onClose, onSave }: Prop
     }
     setLookupBusy(true)
     try {
-      const found = await JournalsService.lookupOrganizationByInn(q)
+      let found: Awaited<ReturnType<typeof JournalsService.lookupOrganizationByInn>>
+      try {
+        found = await JournalsService.lookupOrganizationByInn(q)
+      } catch {
+        message.error('Сервис ФНС сейчас недоступен - заполните поля вручную или повторите позже')
+        return
+      }
       if (!found) {
         message.warning('Данные по ИНН не найдены - заполните поля вручную')
         return
