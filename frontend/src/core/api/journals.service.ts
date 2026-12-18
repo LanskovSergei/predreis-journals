@@ -126,7 +126,10 @@ export class JournalsService {
     return data
   }
 
-  /** Реквизиты по ИНН из ФНС; null - не найдено или сервис ФНС недоступен. */
+  /**
+   * Реквизиты по ИНН из ФНС; null - по ИНН ничего не найдено.
+   * Если недоступен сам сервис ФНС, бросает ошибку: это не «не найдено».
+   */
   static async lookupOrganizationByInn(inn: string): Promise<InnLookupResult | null> {
     try {
       const { data } = await httpClient.get(`${BASE_PATH}/catalog/organizations/lookup`, {
@@ -134,8 +137,9 @@ export class JournalsService {
         timeout: 20_000,
       })
       return data
-    } catch {
-      return null
+    } catch (err) {
+      if ((err as { response?: { status?: number } })?.response?.status === 404) return null
+      throw err
     }
   }
 

@@ -11,7 +11,12 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
-from app.integrations.fns.client import lookup_by_inn, parse_address_from_extract, parse_row
+from app.integrations.fns.client import (
+    FnsUnavailableError,
+    lookup_by_inn,
+    parse_address_from_extract,
+    parse_row,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -113,9 +118,43 @@ async def test_lookup_two_step_request_with_extract_address() -> None:
     assert res.legal_address == "117312, Г.МОСКВА, УЛ. ВАВИЛОВА, Д.19"
 
 
-async def test_lookup_returns_none_when_fns_is_down() -> None:
-    """Недоступный сервис ФНС - не ошибка формы: реквизиты вводятся вручную."""
+async def test_lookup_reports_fns_outage_separately() -> None:
+    """Недоступный сервис ФНС - не «не найдено»: пользователь должен видеть разницу."""
     async with httpx.AsyncClient(
         transport=httpx.MockTransport(lambda r: httpx.Response(503))
     ) as client:
+        with pytest.raises(FnsUnavailableError):
+            await lookup_by_inn("7707083893", client)
+
+
+async def test_lookup_reports_broken_connection_separately() -> None:
+    """Сбой соединения (как при смене сертификата ФНС 18.12.2026) - тоже недоступность."""
+
+    def broken(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("certificate verify failed: Hostname mismatch")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(broken)) as client:
+        with pytest.raises(FnsUnavailableError):
+            await lookup_by_inn("7707083893", client)
+
+
+async def test_lookup_captcha_is_outage() -> None:
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(
+            lambda r: httpx.Response(200, json={"t": "x", "captchaRequired": True})
+        )
+    ) as client:
+        with pytest.raises(FnsUnavailableError):
+            await lookup_by_inn("7707083893", client)
+
+
+async def test_lookup_unknown_inn_is_not_an_outage() -> None:
+    """ФНС ответил, но строк нет - это «не найдено», а не сбой."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return httpx.Response(200, json={"t": "tok", "captchaRequired": False})
+        return httpx.Response(200, json={"rows": []})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         assert await lookup_by_inn("7707083893", client) is None
