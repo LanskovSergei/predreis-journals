@@ -1,4 +1,4 @@
-"""Реквизиты организации по ИНН из открытого сервиса ФНС egrul.nalog.ru.
+"""Реквизиты организации по ИНН из открытого сервиса ФНС egrul.nalog.gov.ru.
 
 Тот же источник и те же правила, что у поиска по ИНН на платформе ПРЕДРЕЙС: менеджеры
 заводят клиентов в журналы так же, как на платформе (правки 16.12.2026).
@@ -23,7 +23,7 @@ from pypdf.errors import PdfReadError
 
 logger = logging.getLogger(__name__)
 
-FNS_URL = "https://egrul.nalog.ru"
+FNS_URL = "https://egrul.nalog.gov.ru"
 TIMEOUT_SEC = 15.0
 #: Сколько ждать готовности выписки (секунды; обычно готова сразу).
 EXTRACT_WAIT_SEC = 8
