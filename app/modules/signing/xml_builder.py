@@ -99,6 +99,12 @@ def build_record_xml(kind: JournalKind, record: AnyRecord) -> bytes:
         _sub(veh, "Model", vehicle.get("model"))
         _sub_opt(veh, "Type", vehicle.get("vehicle_type"))
         _sub(veh, "Plate", vehicle.get("plate"))
+        for trailer in snap.get("trailers", []):
+            tr = etree.SubElement(inspection, f"{{{NS_RECORD}}}Trailer")
+            _sub(tr, "Brand", trailer.get("brand"))
+            _sub(tr, "Model", trailer.get("model"))
+            _sub_opt(tr, "Type", trailer.get("vehicle_type"))
+            _sub(tr, "Plate", trailer.get("plate"))
         if snap.get("driver"):
             _driver(inspection, snap["driver"])
         _sub(inspection, "Odometer", record.odometer)

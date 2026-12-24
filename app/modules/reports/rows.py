@@ -95,12 +95,20 @@ def medical_row(
 def technical_row(n: int, rec: TechnicalRecord, doc: RecordDocument | None) -> dict[str, Any]:
     """Строка отчёта по техконтролю."""
     vehicle = rec.snapshot.get("vehicle", {})
+    # Прицеп осмотрен вместе с ТС: строка общая, марка и номер - на своих строках ячеек.
+    trailers = rec.snapshot.get("trailers", [])
+    names = [f"{vehicle.get('brand', '')} {vehicle.get('model', '')}".strip()]
+    names += [
+        f"{t.get('vehicle_type') or 'прицеп'} {t.get('brand', '')} {t.get('model', '')}".strip()
+        for t in trailers
+    ]
+    plates = [vehicle.get("plate", ""), *(t.get("plate", "") for t in trailers)]
     return {
         "n": n,
         "date": fmt_date(rec.performed_at),
         "time": fmt_time(rec.performed_at),
-        "vehicle_name": f"{vehicle.get('brand', '')} {vehicle.get('model', '')}".strip(),
-        "plate": vehicle.get("plate", ""),
+        "vehicle_name": "\n".join(names),
+        "plate": "\n".join(plates),
         "odometer": rec.odometer,
         "conclusion": "пройден" if rec.result is InspectionResult.ADMITTED else "не пройден",
         "specialist_name": rec.snapshot.get("specialist", {}).get("full_name", ""),

@@ -5,7 +5,9 @@ export const getDriverName = (r: AnyRecord) =>
 
 export const getVehicleLabel = (r: AnyRecord) => {
   const v = r.snapshot?.vehicle
-  return v ? `${v.brand ?? ''} ${v.model ?? ''}, ${v.plate ?? ''}`.trim() : '—'
+  if (!v) return '—'
+  const parts = [v, ...(r.snapshot?.trailers ?? [])]
+  return parts.map((p) => `${p.brand ?? ''} ${p.model ?? ''}, ${p.plate ?? ''}`.trim()).join(' + ')
 }
 
 export const getOrgName = (r: AnyRecord) =>

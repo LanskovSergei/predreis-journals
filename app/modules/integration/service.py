@@ -229,6 +229,8 @@ class IntegrationService:
                 "vehicle_type": ev.vehicle_type,
                 "plate": ev.vehicle_plate,
             }
+            if ev.trailers:
+                snap["trailers"] = [t.model_dump() for t in ev.trailers]
         return snap
 
     async def _handle_epl(self, ev: EplRecordEvent, performed_at: datetime) -> None:

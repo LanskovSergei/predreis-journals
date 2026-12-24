@@ -1,5 +1,6 @@
 import { Descriptions, Drawer, Typography } from 'antd'
 import type { AnyRecord, DeletionRequest, MedicalRecord, TechnicalRecord } from '../../../shared/types/api.types'
+import { getVehicleLabel } from '../../records/utils/recordLabels'
 import { formatDateTime, phaseLabels, resultLabels } from '../../../shared/utils/labels'
 
 interface Props {
@@ -28,7 +29,7 @@ export function DeletionRequestDrawer({ viewing, onClose }: Props) {
           ) : (
             <>
               <Descriptions.Item label="ТС">
-                {`${record.snapshot?.vehicle?.brand ?? ''} ${record.snapshot?.vehicle?.model ?? ''}, ${record.snapshot?.vehicle?.plate ?? ''}`}
+                {getVehicleLabel(record)}
               </Descriptions.Item>
               <Descriptions.Item label="Одометр">{technical?.odometer ?? '—'}</Descriptions.Item>
             </>
