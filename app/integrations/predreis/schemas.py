@@ -185,19 +185,6 @@ def parse_tz_offset(value: str | int) -> timedelta:
     return sign * timedelta(hours=int(match.group(2)), minutes=int(match.group(3)))
 
 
-class TrailerPayload(BaseModel):
-    """Прицеп или полуприцеп рейса: осматривается вместе с ТС, титул 3 у них общий."""
-
-    model_config = ConfigDict(extra="ignore")
-
-    plate: str = Field(validation_alias=AliasChoices("plate_number", "plate"), min_length=1)
-    brand: str = Field(min_length=1)
-    model: str = Field(min_length=1)
-    vehicle_type: str | None = Field(
-        default=None, validation_alias=AliasChoices("vehicle_type", "type")
-    )
-
-
 class EplRecordEvent(BaseModel):
     """Нормализованное событие осмотра: T2/T6 — медосмотр, T3 — техконтроль."""
 
@@ -289,7 +276,6 @@ class EplRecordEvent(BaseModel):
     vehicle_model: str | None = None
     vehicle_type: str | None = None
     vehicle_category: str | None = None
-    trailers: list[TrailerPayload] = Field(default_factory=list)
     odometer: int | None = None
     released: bool | None = None
     mechanic_position: str | None = None

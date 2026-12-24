@@ -226,31 +226,6 @@ async def test_single_record_pdf_is_generated(kind: JournalKind) -> None:
     assert len(pdf) > 1000
 
 
-def test_technical_row_with_trailer() -> None:
-    """Прицеп - в той же строке журнала, что и ТС: осмотр и подпись общие."""
-    trailer = {
-        "brand": "Kässbohrer",
-        "model": "CS",
-        "vehicle_type": "полуприцеп",
-        "plate": "ВР286078",
-    }
-    rec = TechnicalRecord(
-        id=uuid.uuid4(),
-        status=RecordStatus.SIGNED,
-        source=RecordSource.EPL,
-        performed_at=datetime(2026, 12, 24, 8, 36, tzinfo=MSK),
-        snapshot={**SNAP, "trailers": [trailer]},
-        odometer=1167,
-        result=InspectionResult.ADMITTED,
-        specialist_user_id=uuid.uuid4(),
-    )
-    row = technical_row(1, rec, None)
-    assert row["vehicle_name"] == "Грузовой ГАЗон 2824ЕИ\nполуприцеп Kässbohrer CS"
-    assert row["plate"] == "О224ЕК790\nВР286078"
-    rec.snapshot = SNAP
-    assert technical_row(1, rec, None)["plate"] == "О224ЕК790"
-
-
 def test_medical_header_matches_protocol_form() -> None:
     """Шапка медосмотров: графы 12–13 объединены, тексты п. 18 полные, без поворота."""
     from app.modules.reports.layouts import (

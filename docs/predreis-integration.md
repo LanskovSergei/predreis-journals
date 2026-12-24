@@ -50,7 +50,6 @@
 | Организация | `payload.organization{id, inn, kpp, ogrn, name_short, name_full, legal_address}` | у ИП `kpp` и `legal_address` пусты |
 | Водитель | `payload.driver{id, last_name, first_name, middle_name, gender, birth_date, license_series, license_number}` | `gender` чаще `null`; серия отдельно или внутри номера |
 | ТС | `payload.vehicle{id, plate_number, brand, model, category}` | |
-| Прицепы | `payload.trailers[{plate_number, brand, model, type}]` | только техконтроль; нет прицепов - пустой список; у старых событий поля нет |
 | Специалист | `payload.specialist_user_id`, `payload.specialist{last_name, first_name, middle_name}` | реальный медик или механик |
 | Время | `payload.exam_datetime` (UTC) | у старого техконтроля `null` |
 | Фаза | `exam_type` (`pre_trip`/`post_trip`) и `title_number` (2, 6; 3) | |

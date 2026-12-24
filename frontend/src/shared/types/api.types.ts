@@ -41,8 +41,6 @@ interface Snapshot {
   specialist?: { full_name?: string }
   driver?: { full_name?: string; birth_date?: string | null; gender?: string | null }
   vehicle?: { brand?: string; model?: string; plate?: string }
-  /** Прицепы, осмотренные вместе с ТС (только записи из ЭПЛ). */
-  trailers?: { brand?: string; model?: string; plate?: string }[]
 }
 
 interface RecordBase {

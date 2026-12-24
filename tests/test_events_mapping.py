@@ -86,20 +86,6 @@ def test_technical_event_with_time() -> None:
     assert ev.specialist_full_name == "Механиков Дмитрий Юрьевич"
 
 
-def test_technical_event_trailers() -> None:
-    """Прицепы рейса приходят в техконтроле; в старых событиях поля нет."""
-    when = {"exam_datetime": "2026-12-24T08:36:00+00:00"}
-    assert map_envelope(envelope("event_technical.json", **when)).trailers == []
-    assert map_envelope(envelope("event_technical.json", trailers=[], **when)).trailers == []
-    raw = [
-        {"plate_number": "ВР286078", "brand": "Kässbohrer", "model": "CS", "type": "полуприцеп"}
-    ]
-    trailers = map_envelope(envelope("event_technical.json", trailers=raw, **when)).trailers
-    assert [t.model_dump() for t in trailers] == [
-        {"plate": "ВР286078", "brand": "Kässbohrer", "model": "CS", "vehicle_type": "полуприцеп"}
-    ]
-
-
 @pytest.mark.parametrize(
     ("series", "number", "expected"),
     [

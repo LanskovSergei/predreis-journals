@@ -95,25 +95,6 @@ def test_harmful_factors_are_optional_for_automatic_exams() -> None:
     assert b"<HarmfulFactors>absent</HarmfulFactors>" in with_flag
 
 
-def test_technical_with_trailers_is_valid() -> None:
-    """Прицепы стоят в подписываемом XML сразу после ТС и проходят схему."""
-    trailer = {
-        "brand": "Kässbohrer",
-        "model": "CS",
-        "vehicle_type": "полуприцеп",
-        "plate": "ВР286078",
-    }
-    snap = {
-        **samples.technical().snapshot,
-        "trailers": [trailer, {**trailer, "plate": "АМ184777"}],
-    }
-    data = build_record_xml(JournalKind.TECHNICAL, samples.technical(snapshot=snap))
-    text = data.decode()
-    assert text.index("</Vehicle>") < text.index("<Trailer>") < text.index("<Odometer>")
-    assert text.count("<Trailer>") == 2 and "ВР286078" in text and "Kässbohrer" in text
-    assert b"<Trailer>" not in build_record_xml(JournalKind.TECHNICAL, samples.technical())
-
-
 def test_technical_without_driver_is_valid() -> None:
     """Водитель в техконтроле необязателен."""
     snap = {k: v for k, v in samples.SNAPSHOT.items() if k != "driver"}

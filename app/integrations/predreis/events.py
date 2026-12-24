@@ -241,7 +241,6 @@ def map_envelope(env: Envelope) -> EplRecordEvent:
             "vehicle_model": pick(p, "vehicle.model", "vehicle_model"),
             "vehicle_type": pick(p, "vehicle.type", "vehicle_type"),
             "vehicle_category": pick(p, "vehicle.category", "vehicle_category"),
-            "trailers": pick(p, "trailers"),
             "odometer": pick(p, "odometer", "odometer_value", "inspection.odometer"),
             "brakes_ok": _group(p, "checks", "brakes_ok"),
             "lighting_ok": _group(p, "checks", "lighting_ok"),

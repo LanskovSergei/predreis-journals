@@ -197,7 +197,6 @@
   <xs:complexType name="TechnicalInspectionType">
     <xs:sequence>
       <xs:element name="Vehicle" type="rec:VehicleType"/>
-      <xs:element name="Trailer" type="rec:VehicleType" minOccurs="0" maxOccurs="unbounded"/>
       <xs:element name="Driver" type="rec:DriverType" minOccurs="0"/>
       <xs:element name="Odometer" type="rec:OdometerType"/>
       <xs:element name="Result" type="rec:ResultType"/>
