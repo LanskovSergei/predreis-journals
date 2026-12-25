@@ -557,7 +557,8 @@ class ManualCatalogService(CatalogService):
             )
             if duplicate:
                 raise ConflictError(
-                    f"Водитель №{index + 1} уже есть в организации",
+                    "Такой водитель уже есть в организации"
+                    + (f" (№{index + 1} в списке)" if len(data.drivers) > 1 else ""),
                     code="driver_exists",
                     details={"index": index},
                 )
