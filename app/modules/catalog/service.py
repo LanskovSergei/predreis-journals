@@ -36,6 +36,7 @@ from app.modules.catalog.schemas import (
     VehiclesCreate,
     VehicleUpdate,
 )
+from app.modules.catalog.test_accounts import real_driver, real_organization, shows_test
 from app.modules.records.schemas import Page, PageParams
 
 
@@ -319,10 +320,13 @@ class CatalogService:
         q: str | None,
         only_active: bool | None,
         origin: CatalogOrigin | None = None,
+        include_test: bool = False,
     ) -> Page[Organization]:
         """Каталог организаций: сортировка по наименованию, поиск по названию/ИНН."""
         kinds = self._picker_kinds(principal)
         stmt = select(Organization)
+        if not await shows_test(self.session, principal, include_test):
+            stmt = stmt.where(real_organization())
         if kinds is not None:
             stmt = stmt.where(self._orgs_for_picker(kinds))
         if q:
@@ -346,14 +350,15 @@ class CatalogService:
         params: PageParams,
         organization_id: uuid.UUID | None,
         q: str | None,
+        include_test: bool = False,
     ) -> Page[Driver]:
         """Водители: фильтр по организации и поиск по ФИО."""
         kinds = self._picker_kinds(principal)
-        stmt = select(Driver)
+        stmt = select(Driver).join(Organization, Organization.id == Driver.organization_id)
+        if not await shows_test(self.session, principal, include_test):
+            stmt = stmt.where(real_organization(), real_driver())
         if kinds is not None:
-            stmt = stmt.join(Organization, Organization.id == Driver.organization_id).where(
-                self._orgs_for_picker(kinds), Driver.is_active.is_(True)
-            )
+            stmt = stmt.where(self._orgs_for_picker(kinds), Driver.is_active.is_(True))
         if organization_id:
             stmt = stmt.where(Driver.organization_id == organization_id)
         if q:
@@ -367,14 +372,15 @@ class CatalogService:
         params: PageParams,
         organization_id: uuid.UUID | None,
         q: str | None,
+        include_test: bool = False,
     ) -> Page[Vehicle]:
         """ТС: фильтр по организации и поиск по госномеру."""
         kinds = self._picker_kinds(principal)
-        stmt = select(Vehicle)
+        stmt = select(Vehicle).join(Organization, Organization.id == Vehicle.organization_id)
+        if not await shows_test(self.session, principal, include_test):
+            stmt = stmt.where(real_organization())
         if kinds is not None:
-            stmt = stmt.join(Organization, Organization.id == Vehicle.organization_id).where(
-                self._orgs_for_picker(kinds), Vehicle.is_active.is_(True)
-            )
+            stmt = stmt.where(self._orgs_for_picker(kinds), Vehicle.is_active.is_(True))
         if organization_id:
             stmt = stmt.where(Vehicle.organization_id == organization_id)
         if q:

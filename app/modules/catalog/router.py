@@ -43,12 +43,15 @@ async def list_organizations(
         None, description="true — только активные; иначе все, включая неактивные"
     ),
     origin: CatalogOrigin | None = None,
+    include_test: bool = Query(False, description="Показать тестовые (только Админ и СА)"),
     params: PageParams = Depends(page_params),
     principal: Principal = Depends(get_principal),
     session: AsyncSession = Depends(get_session),
 ) -> Page[OrganizationOut]:
     """Организации (сортировка по наименованию)."""
-    page = await _service(session).list_organizations(principal, params, q, only_active, origin)
+    page = await _service(session).list_organizations(
+        principal, params, q, only_active, origin, include_test
+    )
     return Page[OrganizationOut](
         items=[OrganizationOut.model_validate(o) for o in page.items],
         total=page.total,
@@ -61,12 +64,15 @@ async def list_organizations(
 async def list_drivers(
     organization_id: uuid.UUID | None = None,
     q: str | None = None,
+    include_test: bool = Query(False, description="Показать тестовые (только Админ и СА)"),
     params: PageParams = Depends(page_params),
     principal: Principal = Depends(get_principal),
     session: AsyncSession = Depends(get_session),
 ) -> Page[DriverOut]:
     """Водители (поиск по ФИО)."""
-    page = await _service(session).list_drivers(principal, params, organization_id, q)
+    page = await _service(session).list_drivers(
+        principal, params, organization_id, q, include_test
+    )
     return Page[DriverOut](
         items=[DriverOut.model_validate(d) for d in page.items],
         total=page.total,
@@ -79,12 +85,15 @@ async def list_drivers(
 async def list_vehicles(
     organization_id: uuid.UUID | None = None,
     q: str | None = None,
+    include_test: bool = Query(False, description="Показать тестовые (только Админ и СА)"),
     params: PageParams = Depends(page_params),
     principal: Principal = Depends(get_principal),
     session: AsyncSession = Depends(get_session),
 ) -> Page[VehicleOut]:
     """ТС (поиск по госномеру)."""
-    page = await _service(session).list_vehicles(principal, params, organization_id, q)
+    page = await _service(session).list_vehicles(
+        principal, params, organization_id, q, include_test
+    )
     return Page[VehicleOut](
         items=[VehicleOut.model_validate(v) for v in page.items],
         total=page.total,

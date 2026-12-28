@@ -37,10 +37,16 @@ type SelectProps = {
   className?: string
 }
 
-export function OrganizationSelect({ value, onChange, placeholder = 'Организация', ...rest }: SelectProps) {
+export function OrganizationSelect({
+  value,
+  onChange,
+  placeholder = 'Организация',
+  includeTest,
+  ...rest
+}: SelectProps & { includeTest?: boolean }) {
   const { options, loading, search } = useRemoteOptions(
-    async (q) => (await JournalsService.searchOrganizations(q)).map((o) => ({ value: o.id, label: o.short_name || o.name })),
-    [],
+    async (q) => (await JournalsService.searchOrganizations(q, includeTest)).map((o) => ({ value: o.id, label: o.short_name || o.name })),
+    [includeTest],
   )
   return (
     <Select

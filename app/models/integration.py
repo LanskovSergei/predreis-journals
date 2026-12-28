@@ -63,6 +63,17 @@ class WaybillDispute(Base):
     )
 
 
+class HiddenTestAccount(Base):
+    """Тестовая организация, водитель или пользователь Предрейса: скрыты из каталога."""
+
+    __tablename__ = "test_accounts"
+
+    predreis_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
 class SyncState(Base):
     """Курсор сверки справочников с Предрейсом по каждой сущности."""
 

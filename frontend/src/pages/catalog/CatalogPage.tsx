@@ -42,6 +42,7 @@ export function CatalogPage() {
           children: (
             <OrganizationsTab
               canManage={canManage}
+              canShowTest={canDelete}
               startCreate={create === 'org'}
               onCreateConsumed={clearCreate}
             />
