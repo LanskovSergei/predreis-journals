@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
@@ -38,9 +38,12 @@ async def my_certificates(
 )
 async def list_specialists(
     role: Literal["medic", "mechanic"] = "medic",
+    include_test: bool = Query(False, description="Показать тестовые (только Админ и СА)"),
     principal: Principal = Depends(get_principal),
     session: AsyncSession = Depends(get_session),
     source: PredreisClient = Depends(get_predreis_client),
 ) -> SpecialistsOut:
     """Список для плашек сертификатов и фильтра «ФИО медика/механика»; менеджерские роли."""
-    return await SpecialistsService(session, source).list_specialists(principal, Role(role))
+    return await SpecialistsService(session, source).list_specialists(
+        principal, Role(role), include_test
+    )

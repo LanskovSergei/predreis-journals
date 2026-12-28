@@ -23,6 +23,7 @@ export function usePeopleAndVehicles(kind: 'drivers' | 'vehicles') {
   const { message } = App.useApp()
   const [orgId, setOrgId] = useState<string | undefined>()
   const [q, setQ] = useState('')
+  const [includeTest, setIncludeTest] = useState(false)
   const [page, setPage] = useState(1)
   const [data, setData] = useState<Page<CatalogRow> | null>(null)
   const [loading, setLoading] = useState(false)
@@ -36,7 +37,7 @@ export function usePeopleAndVehicles(kind: 'drivers' | 'vehicles') {
     }
     setLoading(true)
     try {
-      const params = { organization_id: orgId, q: q || undefined, page, page_size: 10 }
+      const params = { organization_id: orgId, q: q || undefined, page, page_size: 10, include_test: includeTest || undefined }
       setData(
         kind === 'drivers'
           ? await JournalsService.getDriversPage(params)
@@ -47,7 +48,7 @@ export function usePeopleAndVehicles(kind: 'drivers' | 'vehicles') {
     } finally {
       setLoading(false)
     }
-  }, [orgId, q, page, kind, message])
+  }, [orgId, q, page, kind, includeTest, message])
 
   useEffect(() => {
     void load()
@@ -134,6 +135,7 @@ export function usePeopleAndVehicles(kind: 'drivers' | 'vehicles') {
   return {
     orgId, setOrgId,
     q, setQ,
+    includeTest, setIncludeTest,
     page, setPage,
     data, loading,
     editing, setEditing,

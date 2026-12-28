@@ -22,6 +22,7 @@ from app.integrations.predreis.certificates import (
 )
 from app.models.catalog import User
 from app.models.records import MedicalRecord, TechnicalRecord
+from app.modules.catalog.test_accounts import marked_ids, shows_test
 from app.modules.specialists.schemas import (
     CertificateOut,
     MyCertificatesOut,
@@ -101,7 +102,9 @@ class SpecialistsService:
             certificates=[to_out(c) for c in certs],
         )
 
-    async def list_specialists(self, principal: Principal, role: Role) -> SpecialistsOut:
+    async def list_specialists(
+        self, principal: Principal, role: Role, include_test: bool = False
+    ) -> SpecialistsOut:
         """Медики или механики с сертификатами и счётчиками записей (включая ЭПЛ)."""
         if not has_permission(principal.role, Permission.CATALOG_VIEW):
             raise ForbiddenError("Недостаточно прав", code="permission_denied")
@@ -133,6 +136,9 @@ class SpecialistsService:
         for user in known:
             names.setdefault(user.id, user.full_name)
             names[user.id] = names[user.id] or user.full_name
+        if not await shows_test(self.session, principal, include_test):
+            hidden = await marked_ids(self.session)
+            names = {uid: name for uid, name in names.items() if uid not in hidden}
         counters = await self._counters(role)
         items: list[SpecialistOut] = []
         for user_id, name in names.items():

@@ -82,8 +82,8 @@ export class JournalsService {
     return data
   }
 
-  static async searchOrganizations(q?: string): Promise<Organization[]> {
-    const params = { q: q || undefined, only_active: true, page_size: 50 }
+  static async searchOrganizations(q?: string, includeTest?: boolean): Promise<Organization[]> {
+    const params = { q: q || undefined, only_active: true, page_size: 50, include_test: includeTest || undefined }
     const { data } = await httpClient.get(`${BASE_PATH}/catalog/organizations`, { params })
     return data.items
   }
@@ -261,8 +261,9 @@ export class JournalsService {
   }
 
   // --- Specialists ---
-  static async getSpecialistsList(role: 'medic' | 'mechanic'): Promise<any> {
-    const { data } = await httpClient.get(`${BASE_PATH}/specialists`, { params: { role } })
+  static async getSpecialistsList(role: 'medic' | 'mechanic', includeTest?: boolean): Promise<any> {
+    const params = { role, include_test: includeTest || undefined }
+    const { data } = await httpClient.get(`${BASE_PATH}/specialists`, { params })
     return data
   }
 }

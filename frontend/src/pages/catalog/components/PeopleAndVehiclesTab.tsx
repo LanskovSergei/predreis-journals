@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Space, Tag, Table, Input, Button, Popconfirm } from 'antd'
+import { Space, Tag, Table, Input, Button, Checkbox, Popconfirm } from 'antd'
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
 import type { DriverFull, VehicleFull } from '../../../shared/types/api.types'
 import { formatDate } from '../../../shared/utils/labels'
@@ -29,6 +29,7 @@ export function PeopleAndVehiclesTab({
   const {
     orgId, setOrgId,
     setQ,
+    includeTest, setIncludeTest,
     page, setPage,
     data, loading,
     editing, setEditing,
@@ -126,9 +127,12 @@ export function PeopleAndVehiclesTab({
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap className="filterBar">
-        <OrganizationSelect allowClear value={orgId} onChange={(v) => { setOrgId(v); setPage(1) }} placeholder="Выберите организацию" />
+        <OrganizationSelect allowClear includeTest={includeTest} value={orgId} onChange={(v) => { setOrgId(v); setPage(1) }} placeholder="Выберите организацию" />
         <Input.Search allowClear placeholder={kind === 'drivers' ? 'ФИО' : 'Марка, модель или госномер'} disabled={!orgId}
           onSearch={(v) => { setQ(v.trim()); setPage(1) }} />
+        {canDelete && (
+          <Checkbox checked={includeTest} onChange={(e) => { setIncludeTest(e.target.checked); setOrgId(undefined); setPage(1) }}>Показать тестовые</Checkbox>
+        )}
         {(canManage || canAdd) && (
           <Button type="primary" icon={<PlusOutlined />} disabled={!orgId} onClick={() => setEditing('new')}>
             {kind === 'drivers' ? 'Добавить водителя' : 'Добавить ТС'}

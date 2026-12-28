@@ -9,6 +9,7 @@ export function useOrganizations() {
   const [qInput, setQInput] = useState('')
   const [q, setQ] = useState('')
   const [origin, setOrigin] = useState<string | undefined>()
+  const [includeTest, setIncludeTest] = useState(false)
   const [page, setPage] = useState(1)
   const [data, setData] = useState<Page<OrganizationFull> | null>(null)
   const [loading, setLoading] = useState(true)
@@ -18,13 +19,13 @@ export function useOrganizations() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      setData(await JournalsService.getOrganizationsPage({ q: q || undefined, origin, page, page_size: 10, only_active: false }))
+      setData(await JournalsService.getOrganizationsPage({ q: q || undefined, origin, page, page_size: 10, only_active: false, include_test: includeTest || undefined }))
     } catch (err) {
       message.error(ApiErrorUtils.getMessage(err, 'Не удалось загрузить организации'))
     } finally {
       setLoading(false)
     }
-  }, [q, origin, page, message])
+  }, [q, origin, page, includeTest, message])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -66,6 +67,7 @@ export function useOrganizations() {
   return {
     qInput, setQInput,
     origin, setOrigin,
+    includeTest, setIncludeTest,
     page, setPage,
     data, loading,
     editing, setEditing,

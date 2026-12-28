@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Space, Tag, Tooltip, Typography, Table, Input, Select, Button } from 'antd'
+import { Space, Tag, Tooltip, Typography, Table, Input, Select, Button, Checkbox } from 'antd'
 import { EditOutlined, PlusOutlined } from '@ant-design/icons'
 import type { OrganizationFull } from '../../../shared/types/api.types'
 import { formatDate } from '../../../shared/utils/labels'
@@ -43,16 +43,20 @@ function FormatCell({ o }: { o: OrganizationFull }) {
 
 export function OrganizationsTab({
   canManage,
+  canShowTest = false,
   startCreate,
   onCreateConsumed,
 }: {
   canManage: boolean
+  /** Переключатель «Показать тестовые» (Админ, СА). */
+  canShowTest?: boolean
   startCreate?: boolean
   onCreateConsumed?: () => void
 }) {
   const {
     qInput, setQInput,
     origin, setOrigin,
+    includeTest, setIncludeTest,
     page, setPage,
     data, loading,
     editing, setEditing,
@@ -78,6 +82,9 @@ export function OrganizationsTab({
         />
         <Select allowClear placeholder="Источник" value={origin} onChange={(v) => { setOrigin(v); setPage(1) }}
           options={[{ value: 'platform', label: 'Платформа' }, { value: 'manual', label: 'Добавлены вручную' }]} />
+        {canShowTest && (
+          <Checkbox checked={includeTest} onChange={(e) => { setIncludeTest(e.target.checked); setPage(1) }}>Показать тестовые</Checkbox>
+        )}
         {canManage && (
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing('new')}>
             Добавить организацию

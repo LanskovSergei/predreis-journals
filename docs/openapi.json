@@ -1884,6 +1884,18 @@
             }
           },
           {
+            "name": "include_test",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Показать тестовые (только Админ и СА)",
+              "default": false,
+              "title": "Include Test"
+            },
+            "description": "Показать тестовые (только Админ и СА)"
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -2022,6 +2034,18 @@
               ],
               "title": "Q"
             }
+          },
+          {
+            "name": "include_test",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Показать тестовые (только Админ и СА)",
+              "default": false,
+              "title": "Include Test"
+            },
+            "description": "Показать тестовые (только Админ и СА)"
           },
           {
             "name": "page",
@@ -2166,6 +2190,18 @@
               ],
               "title": "Q"
             }
+          },
+          {
+            "name": "include_test",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Показать тестовые (только Админ и СА)",
+              "default": false,
+              "title": "Include Test"
+            },
+            "description": "Показать тестовые (только Админ и СА)"
           },
           {
             "name": "page",
@@ -3319,6 +3355,18 @@
               "default": "medic",
               "title": "Role"
             }
+          },
+          {
+            "name": "include_test",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Показать тестовые (только Админ и СА)",
+              "default": false,
+              "title": "Include Test"
+            },
+            "description": "Показать тестовые (только Админ и СА)"
           }
         ],
         "responses": {

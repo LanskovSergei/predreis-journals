@@ -1,4 +1,5 @@
-import { Alert, Card, Segmented, Space, Table, Tag } from 'antd'
+import { Alert, Card, Checkbox, Segmented, Space, Table, Tag } from 'antd'
+import { useAuth } from '../../core/auth/useAuth'
 import type { SpecialistRow } from '../../shared/types/api.types'
 import { PageHeader } from '../../shared/components/PageHeader'
 import { formatDate } from '../../shared/utils/labels'
@@ -11,19 +12,25 @@ const CERT = {
 } as const
 
 export function SpecialistsPage() {
-  const { role, setRole, data, loading } = useSpecialists()
+  const { role, setRole, includeTest, setIncludeTest, data, loading } = useSpecialists()
+  const { hasPermission } = useAuth()
 
   return (
     <Space orientation="vertical" size="large" style={{ width: '100%' }}>
       <PageHeader title="Специалисты" subtitle="Сертификаты медиков и механиков. Статистика подписанных записей." />
-      <Segmented
-        value={role}
-        onChange={(v) => setRole(v as 'medic' | 'mechanic')}
-        options={[
-          { value: 'medic', label: 'Медики' },
-          { value: 'mechanic', label: 'Механики' },
-        ]}
-      />
+      <Space wrap>
+        <Segmented
+          value={role}
+          onChange={(v) => setRole(v as 'medic' | 'mechanic')}
+          options={[
+            { value: 'medic', label: 'Медики' },
+            { value: 'mechanic', label: 'Механики' },
+          ]}
+        />
+        {hasPermission('catalog:delete') && (
+          <Checkbox checked={includeTest} onChange={(e) => setIncludeTest(e.target.checked)}>Показать тестовых</Checkbox>
+        )}
+      </Space>
       {data && !data.certificates_available && (
         <Alert type="warning" showIcon title="Сведения о сертификатах сейчас недоступны: ПРЕДРЕЙС не ответил. Статусы могут быть неполными." />
       )}

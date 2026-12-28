@@ -7,6 +7,7 @@ import type { SpecialistsList } from '../../../shared/types/api.types'
 export function useSpecialists() {
   const { message } = App.useApp()
   const [role, setRole] = useState<'medic' | 'mechanic'>('medic')
+  const [includeTest, setIncludeTest] = useState(false)
   const [data, setData] = useState<SpecialistsList | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -14,7 +15,7 @@ export function useSpecialists() {
     let cancelled = false
     setLoading(true)
     
-    JournalsService.getSpecialistsList(role)
+    JournalsService.getSpecialistsList(role, includeTest)
       .then((d) => {
         if (!cancelled) setData(d)
       })
@@ -28,10 +29,11 @@ export function useSpecialists() {
     return () => {
       cancelled = true
     }
-  }, [role, message])
+  }, [role, includeTest, message])
 
   return {
     role, setRole,
+    includeTest, setIncludeTest,
     data, loading
   }
 }
