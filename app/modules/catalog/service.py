@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, ValidationFailedError
 from app.core.security import Principal
-from app.core.sqlutil import contains_pattern
+from app.core.sqlutil import contains_pattern, search_words
 from app.domain.contracts import journals_for
 from app.domain.enums import CatalogOrigin, ContractType, JournalKind, Role, WorkFormat
 from app.domain.permissions import Permission, has_permission
@@ -322,7 +322,7 @@ class CatalogService:
         origin: CatalogOrigin | None = None,
         include_test: bool = False,
     ) -> Page[Organization]:
-        """Каталог организаций: сортировка по наименованию, поиск по названию/ИНН."""
+        """Каталог организаций: сортировка по наименованию, поиск по названиям и ИНН."""
         kinds = self._picker_kinds(principal)
         stmt = select(Organization)
         if not await shows_test(self.session, principal, include_test):
@@ -330,11 +330,16 @@ class CatalogService:
         if kinds is not None:
             stmt = stmt.where(self._orgs_for_picker(kinds))
         if q:
-            pattern = contains_pattern(q)
-            stmt = stmt.where(
-                Organization.name.ilike(pattern, escape="\\")
-                | Organization.inn.like(pattern, escape="\\")
-            )
+            # На экране - краткое название, поэтому ищем и по нему. Слова - в любом порядке.
+            for word in search_words(q):
+                pattern = contains_pattern(word)
+                stmt = stmt.where(
+                    or_(
+                        Organization.name.ilike(pattern, escape="\\"),
+                        Organization.short_name.ilike(pattern, escape="\\"),
+                        Organization.inn.like(pattern, escape="\\"),
+                    )
+                )
         if only_active:  # true — только активные; false или не указан — все, включая неактивные
             stmt = stmt.where(Organization.is_active.is_(True))
         if origin is not None:
